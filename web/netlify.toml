@@ -1,0 +1,5 @@
+# NexusSpace auf Netlify: Ordner "web" als Website veröffentlichen.
+# Im Netlify-Dashboard: Base directory = web, Publish directory = web, kein Build-Befehl.
+[build]
+  publish = "."
+  command = ""

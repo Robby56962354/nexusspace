@@ -1,0 +1,33 @@
+# Build-Ausgaben
+windows/bin/
+windows/obj/
+dist/
+*.zip
+
+# Niemals Notizen, Backups, Exporte oder Zugangsdaten einchecken
+nexusspace.json
+nexusspace-*.json
+NexusSpace_*
+*.nx
+*.eml
+Backups/
+Anhänge/
+Anhaenge/
+Exporte/
+speicherort.txt
+.env*
+*.pem
+*.key
+*.pfx
+*.log
+
+# Editor / System
+.vs/
+.vscode/
+.idea/
+*.user
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/

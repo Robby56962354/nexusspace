@@ -1,0 +1,16 @@
+<style>/* iPad / Touch (iPad-Ausgabe) */
+html,body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#zsave{position:relative}#zsave i{position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:#f5a524;display:none}
+#zsave.dirty i{display:block}
+@media (pointer:coarse){
+ .ib{width:44px;height:44px}
+ #bar{bottom:82px}
+ .note .cadd{width:40px;height:40px;margin-top:-20px}.note .cadd svg{width:18px;height:18px}
+ .note .cadd.l{left:-54px}.note .cadd.r{right:-54px}
+ .lp{width:34px;height:34px;margin:-17px 0 0 -17px}.lp svg{width:16px;height:16px}
+ .ch,.rsz{width:26px;height:26px}.ch{margin-top:-13px;right:-16px}.frame .ch,.doc .ch{right:-16px}.rsz{right:-13px;bottom:-13px}
+ .note .chk{width:26px;height:26px;margin-top:-13px;left:8px}
+ #ctx .btn,#menu .btn{padding-top:11px;padding-bottom:11px}
+ .sw{width:30px;height:30px}
+}
+</style>
