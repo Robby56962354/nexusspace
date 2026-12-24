@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DeDow2ji0UE6Q0tS3pJJjUn6mP9y6Di+5s0+5sJ+8t8=' 'sha256-98nVqBUUC2lodiUn/fLZOt342r6hk6VC//vI8GXXTDg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bMMMFKxBJ7nZvvxPj6F1SNI4cBkjLKf0mVzxicPZCxs=' 'sha256-ocFXrVJ45z+BgxQMaDjIfT9hMPFNsb2PmxylQFrp5O8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -1696,6 +1696,18 @@ const NXV=(()=>{
 })();
 const safeCol=NXV.col;
 /* Wurden beim Prüfen ungültige Einträge übersprungen, bleibt das unveränderte Original erhalten (IndexedDB) und der Nutzer wird gewarnt. */
+async function nxSealUnreadable(){
+  const uk='nexusspace-v1-unlesbar';
+  let uv=null; try{uv=localStorage.getItem(uk);}catch(e){return;}
+  if(typeof uv!=='string') return;
+  try{
+    const plain=await NXC.open(uv);
+    const next=NXC.on()?await NXC.seal(plain):plain;
+    if(next!==uv) localStorage.setItem(uk,next);
+    if(NXC.on()&&confirm('Im Browser-Speicher liegt noch eine Kopie beschädigter Daten („'+uk+'“). Sie ist jetzt verschlüsselt. Jetzt löschen?'))
+      localStorage.removeItem(uk);
+  }catch(e){}
+}
 function nxKeepOriginal(raw,where){
   const n=NXV.lost(); if(!n) return;
   const text=typeof raw==='string'?raw:JSON.stringify(raw);
@@ -3077,6 +3089,7 @@ async function encRewrite(){
   await idbSet('backups',list);
   const originals=(await idbKeys()).filter(k=>typeof k==='string'&&k.startsWith('original:'));   // gesicherte Originale (nach übersprungenen Einträgen)
   for(const k of originals){try{const v=await idbGet(k); if(typeof v==='string') await idbSet(k,await NXC.seal(await NXC.open(v)));}catch(e){}}
+  await nxSealUnreadable();   // beschädigte Kopie mitverschlüsseln oder entschlüsseln
   try{localStorage.removeItem('whiteboard-v1');}catch(e){}
   if(!NXC.on()) return;
   if(originals.length&&confirm('Im Browser-Speicher liegen noch '+originals.length+' gesicherte Original-Datei(en) von früher übersprungenen Einträgen. Sie sind jetzt verschlüsselt. Jetzt löschen?')){
@@ -5964,7 +5977,7 @@ vp.addEventListener('pointerdown',e=>{
 render();
 })();
 /* 1.6.8: verschlüsselte Daten beim Start entsperren */
-if(NXRAW) NXC.open(NXRAW).then(p=>{applyDoc(JSON.parse(p)); loaded=true; hist=[snap()]; hi=0;}).catch(e=>toast(e.message||'Entsperren fehlgeschlagen'));
+if(NXRAW) NXC.open(NXRAW).then(p=>{applyDoc(JSON.parse(p)); loaded=true; hist=[snap()]; hi=0; return nxSealUnreadable();}).catch(e=>toast(e.message||'Entsperren fehlgeschlagen'));
 /* 1.6.7: Zahnrad oben rechts öffnet die Einstellungen */
 (()=>{ const m=$('#menuBtn'); if(!m) return;
   const g=document.createElement('button'); g.className='ib'; g.id='setBtn'; g.title='Einstellungen';

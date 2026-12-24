@@ -17,7 +17,7 @@ Läuft **lokal** auf Windows und Linux oder als **Web-App auf deinem eigenen Ser
 
 ## Installieren
 
-Fertige Pakete gibt es unter **Releases**.
+Es gibt noch kein Release. Bis dahin gilt der Quellcode in diesem Repository. Fertige Pakete kommen später unter **Releases**.
 
 | System | Paket | Kurz |
 |---|---|---|
@@ -25,7 +25,7 @@ Fertige Pakete gibt es unter **Releases**.
 | **Linux (Arch)** | `NexusSpace-<Version>-Linux.zip` | Entpacken, `./install.sh`. Mit Hyprland: `./install.sh --hyprland`. Siehe [linux/LIESMICH.md](linux/LIESMICH.md). |
 | **Web / iPad** | `NexusSpace-<Version>-Web.zip` oder Ordner `web/` | Auf einem eigenen Server oder Netlify veröffentlichen. Siehe [web/LIESMICH.md](web/LIESMICH.md). |
 
-**Download prüfen:** Zu jedem Release gehört `SHA256SUMS.txt`. Vergleiche die Prüfsumme deiner ZIP-Datei damit:
+**Download prüfen:** Sobald es ein Release gibt, gehört `SHA256SUMS.txt` dazu. Vergleiche die Prüfsumme deiner ZIP-Datei damit:
 Windows `certutil -hashfile NexusSpace-<Version>-Windows.zip SHA256`, Linux `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 Windows meldet bei unbekannten Programmen evtl. SmartScreen („Weitere Informationen“ → „Trotzdem ausführen“), weil die `.exe` nicht signiert ist. Wer der Datei nicht traut, baut sie selbst (siehe unten).
