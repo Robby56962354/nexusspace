@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# NexusSpace für Arch Linux installieren (nur für deinen Benutzer, ohne root)
-#   ./install.sh               App installieren
-#   ./install.sh --hyprland    zusätzlich Hyprland einrichten (Tastenkürzel, Fensterregel, Datei-Portale)
-#   ./install.sh --ollama      zusätzlich Ollama (lokale KI, Testphase) einrichten – fragt nach sudo
-#   ./install.sh --remove      App (und Hyprland-Einrichtung) entfernen – deine Daten in ~/NexusSpace bleiben
+# Install NexusSpace for Arch Linux (for your user only, without root)
+#   ./install.sh               install the app
+#   ./install.sh --hyprland    additionally set up Hyprland (shortcuts, window rule, file portals)
+#   ./install.sh --ollama      additionally set up Ollama (local AI, beta) – asks for sudo
+#   ./install.sh --remove      remove the app (and Hyprland setup) – your data in ~/NexusSpace is kept
 set -euo pipefail
 umask 077   # alle angelegten Dateien nur für den eigenen Benutzer lesbar
 cd "$(dirname "$(readlink -f "$0")")"
@@ -26,12 +26,12 @@ if has --remove; then
   rm -rf "$APP" "$BIN/nexusspace" "$DESK/nexusspace.desktop" "$ICON/nexusspace.png"
   if [[ -f "$HYPRCONF" ]] && grep -qF "$SRCLINE" "$HYPRCONF"; then
     cp "$HYPRCONF" "$HYPRCONF.nexus-backup"
-    grep -vF -e "$SRCLINE" -e "# NexusSpace (Fensterregeln + Tastenkürzel)" "$HYPRCONF.nexus-backup" > "$HYPRCONF" || true
+    grep -vF -e "$SRCLINE" -e "# NexusSpace (Fensterregeln + Tastenkürzel)" -e "# NexusSpace (window rules + shortcuts)" "$HYPRCONF.nexus-backup" > "$HYPRCONF" || true
   fi
   rm -f "$NXCONF"
   [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && hyprctl reload >/dev/null 2>&1 || true
   command -v update-desktop-database >/dev/null && update-desktop-database "$DESK" 2>/dev/null || true
-  say "NexusSpace entfernt. Deine Daten liegen weiterhin in ~/NexusSpace."
+  say "NexusSpace removed. Your data is still in ~/NexusSpace."
   exit 0
 fi
 
@@ -55,14 +55,14 @@ if has --hyprland; then
   fi
 fi
 if ((${#need[@]})); then
-  say "Fehlende Pakete: ${need[*]}"
+  say "Missing packages: ${need[*]}"
   if ! command -v pacman >/dev/null; then
-    warn "Kein pacman gefunden (kein Arch?). Bitte diese Pakete selbst installieren: ${need[*]}"; exit 1
+    warn "No pacman found (not Arch?). Please install these packages yourself: ${need[*]}"; exit 1
   fi
   sudo pacman -S --needed "${need[@]}"
   [[ -z "$browser" ]] && browser=chromium
 fi
-say "Fenster läuft über: $browser"
+say "Window runs via: $browser"
 
 # ---------- App kopieren ----------
 mkdir -p "$APP" "$BIN" "$DESK" "$ICON" "$HOME/NexusSpace"
@@ -76,17 +76,17 @@ cat > "$DESK/nexusspace.desktop" <<EOF
 Type=Application
 Name=NexusSpace
 GenericName=Whiteboard
-Comment=Notizen, verbundene Aufgaben und Mappen auf einem unendlichen Whiteboard
+Comment=Notes, linked tasks and folders on an infinite whiteboard
 Exec=$APP/nexusspace.py
 Icon=nexusspace
 Terminal=false
 Categories=Office;Utility;
-Keywords=whiteboard;notizen;aufgaben;mappen;
+Keywords=whiteboard;notes;tasks;folders;
 StartupWMClass=NexusSpace
 Actions=toggle;
 
 [Desktop Action toggle]
-Name=Ein-/ausblenden (Scratchpad)
+Name=Show/hide (scratchpad)
 Exec=$APP/nexusspace.py --toggle
 EOF
 command -v update-desktop-database >/dev/null && update-desktop-database "$DESK" 2>/dev/null || true
@@ -95,12 +95,12 @@ command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "${ICON%
 # ---------- Alte Windows-Daten übernehmen (wenn nexusspace.json daneben liegt) ----------
 if [[ -f nexusspace.json && ! -f "$HOME/NexusSpace/Daten/nexusspace.json" ]]; then
   mkdir -p "$HOME/NexusSpace/Daten"; cp nexusspace.json "$HOME/NexusSpace/Daten/"
-  say "Deine bisherigen Daten (nexusspace.json) wurden übernommen."
+  say "Your previous data (nexusspace.json) was migrated."
 fi
 
 # ---------- Hyprland: Fensterregeln + Tastenkürzel ----------
 if (( HYPR )); then
-  say "Richte Hyprland ein …"
+  say "Setting up Hyprland …"
   mkdir -p "$HYPRDIR"
   # Hyprland-Version: ab 0.53 gilt die neue windowrule-Schreibweise
   ver=$( { hyprctl version -j 2>/dev/null || true; } | python3 -c 'import json,re,sys
@@ -133,18 +133,18 @@ sys.exit(0 if any(x.get("key","").upper()=="N" and x.get("modmask")==m for x in 
   NX='^(NexusSpace|nexusspace|.*127\.0\.0\.1__.*|.*nexusspace.start\.html.*)$'
   write_conf(){  # $1 = new | old | none
     {
-      echo "# NexusSpace für Hyprland – von install.sh erstellt, darf angepasst werden."
-      echo "# Kürzel ändern: einfach die Zeilen unten bearbeiten, dann  hyprctl reload"
+      echo "# NexusSpace for Hyprland – created by install.sh, may be customized."
+      echo "# To change shortcuts: simply edit the lines below, then run  hyprctl reload"
       echo ""
-      echo "# $K_OPEN + N        NexusSpace öffnen (läuft es schon: nach vorne holen)"
+      echo "# $K_OPEN + N        NexusSpace opens (if already running: brings it to the front)"
       echo "bind = $K_OPEN, N, exec, $APP/nexusspace.py"
-      echo "# $K_TOGGLE + N  als Scratchpad ein-/ausblenden (schwebt über allen Arbeitsbereichen)"
+      echo "# $K_TOGGLE + N  shows/hides it as scratchpad (floats above all workspaces)"
       echo "bind = $K_TOGGLE, N, exec, $APP/nexusspace.py --toggle"
       echo ""
       case "$1" in
-        new) echo "# Fenster nicht maximieren lassen – Hyprland kachelt es wie jedes andere Fenster"
+        new) echo "# Do not maximize the window – Hyprland tiles it like any other window"
              echo "windowrule = suppress_event maximize, match:class $NX";;
-        old) echo "# Fenster nicht maximieren lassen – Hyprland kachelt es wie jedes andere Fenster"
+        old) echo "# Do not maximize the window – Hyprland tiles it like any other window"
              echo "windowrulev2 = suppressevent maximize, class:$NX";;
       esac
     } > "$NXCONF"
@@ -153,10 +153,10 @@ sys.exit(0 if any(x.get("key","").upper()=="N" and x.get("modmask")==m for x in 
   write_conf "$style"
   if [[ -f "$HYPRCONF" ]] && ! grep -qF "$SRCLINE" "$HYPRCONF"; then
     cp "$HYPRCONF" "$HYPRCONF.nexus-backup"
-    printf '\n# NexusSpace (Fensterregeln + Tastenkürzel)\n%s\n' "$SRCLINE" >> "$HYPRCONF"
-    say "In $HYPRCONF eingebunden (Sicherung: hyprland.conf.nexus-backup)"
+    printf '\n# NexusSpace (window rules + shortcuts)\n%s\n' "$SRCLINE" >> "$HYPRCONF"
+    say "Included in $HYPRCONF (backup: hyprland.conf.nexus-backup)"
   elif [[ ! -f "$HYPRCONF" ]]; then
-    warn "Keine $HYPRCONF gefunden – füge selbst ein:  $SRCLINE"
+    warn "No $HYPRCONF found – add this yourself:  $SRCLINE"
   fi
   if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     hyprctl reload >/dev/null 2>&1 || true; sleep 0.5
@@ -165,16 +165,16 @@ sys.exit(0 if any(x.get("key","").upper()=="N" and x.get("modmask")==m for x in 
       write_conf "$style"; hyprctl reload >/dev/null 2>&1 || true; sleep 0.5
       if grep -q nexusspace.conf <<<"$(hyprctl configerrors 2>/dev/null || true)"; then
         write_conf none; hyprctl reload >/dev/null 2>&1 || true
-        warn "Fensterregel passt nicht zu deiner Hyprland-Version – weggelassen (Tastenkürzel gehen trotzdem)."
+        warn "Window rule does not match your Hyprland version – omitted (shortcuts still work)."
       fi
     fi
   fi
-  say "Hyprland: $K_OPEN+N öffnet NexusSpace, $K_TOGGLE+N blendet es als Scratchpad ein/aus."
+  say "Hyprland: $K_OPEN+N opens NexusSpace, $K_TOGGLE+N shows/hides it as scratchpad."
 fi
 
 # ---------- Ollama (lokale KI, Testphase) ----------
 if has --ollama; then
-  say "Richte Ollama ein (läuft nur auf diesem Rechner, 127.0.0.1) …"
+  say "Setting up Ollama (runs only on this computer, 127.0.0.1) …"
   pkg=ollama
   if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then pkg=ollama-cuda
   elif command -v lspci >/dev/null && lspci | grep -qiE 'vga.*(amd|radeon)'; then pkg=ollama-rocm; fi
@@ -182,9 +182,9 @@ if has --ollama; then
   sudo systemctl enable --now ollama.service
   for i in {1..20}; do curl -fs http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 1; done
   model="llama3.2:3b"
-  ollama pull "$model" || warn "Modell konnte nicht geladen werden – später mit: ollama pull $model"
-  say "Ollama ($pkg) läuft. NexusSpace findet es automatisch (Einstellungen → KI-Textkorrektur)."
+  ollama pull "$model" || warn "Model could not be downloaded – later with: ollama pull $model"
+  say "Ollama ($pkg) is running. NexusSpace detects it automatically (Settings → AI text correction)."
 fi
 
-say "Fertig! NexusSpace im Startmenü öffnen oder im Terminal: nexusspace"
-case ":$PATH:" in *":$BIN:"*) ;; *) warn "~/.local/bin ist nicht im PATH – das Startmenü funktioniert trotzdem.";; esac
+say "Done! Open NexusSpace from the start menu or in the terminal: nexusspace"
+case ":$PATH:" in *":$BIN:"*) ;; *) warn "~/.local/bin is not in PATH – the start menu still works.";; esac

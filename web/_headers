@@ -1,4 +1,4 @@
-# Sicherheits-Header für Netlify (und kompatible Hoster)
+# Security headers for Netlify (and compatible hosts)
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -13,8 +13,8 @@
 /index.html
   Cache-Control: no-cache
 
-# Zugang mit Name + Passwort (nur Netlify Pro und höher):
-# Zeilen unten einkommentieren und NAME:PASSWORT ersetzen (Platzhalter, keine echten Zugangsdaten). Auf dem kostenlosen Plan
-# stattdessen einen eigenen Server mit deploy/Caddyfile oder deploy/nginx.conf nutzen.
+# Access with username + password (Netlify Pro and above only):
+# Uncomment the lines below and replace NAME:PASSWORT (placeholders, no real credentials). On the free plan,
+# use your own server with deploy/Caddyfile or deploy/nginx.conf instead.
 #/*
 #  Basic-Auth: NAME:PASSWORT

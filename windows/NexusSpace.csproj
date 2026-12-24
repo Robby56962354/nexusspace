@@ -11,8 +11,8 @@
     <ApplicationIcon>nexusspace.ico</ApplicationIcon>
     <Version>1.6.8</Version>
     <Product>NexusSpace</Product>
-    <Description>Whiteboard mit Notizen, verbundenen Aufgaben und Mappen</Description>
-    <Copyright>Copyright (c) 2026 Robby56962354 - MIT-Lizenz</Copyright>
+    <Description>Whiteboard with notes, linked tasks and folders</Description>
+    <Copyright>Copyright (c) 2026 Robby56962354 - MIT License</Copyright>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <!-- Ausgabe direkt nach windows/bin/Release (ohne Unterordner net462) -->

@@ -1,7 +1,7 @@
 {
   "name": "NexusSpace",
   "short_name": "NexusSpace",
-  "description": "Whiteboard mit Notizen, verbundenen Aufgaben und Mappen",
+  "description": "Whiteboard with notes, linked tasks and folders",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -9,7 +9,7 @@
   "orientation": "any",
   "background_color": "#060608",
   "theme_color": "#060608",
-  "lang": "de",
+  "lang": "en",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}

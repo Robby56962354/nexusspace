@@ -1,10 +1,10 @@
-# Fremde Bestandteile
+# Third-party components
 
-NexusSpace selbst steht unter der MIT-Lizenz (siehe LICENSE). Diese Teile stammen von anderen:
+NexusSpace itself is licensed under the MIT License (see LICENSE). The following parts come from others:
 
-## Schrift „Rajdhani“ (im HUD-Skin, eingebettet in app/NexusSpace.html)
+## “Rajdhani” font (in the HUD skin, embedded in app/NexusSpace.html)
 
-Lizenz: SIL Open Font License 1.1 – https://openfontlicense.org
+License: SIL Open Font License 1.1 – https://openfontlicense.org
 
 ```
 Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)

@@ -1,34 +1,34 @@
-# Änderungen
+# Changelog
 
 ## 1.6.8
-- Optionale Verschlüsselung mit eigenem Passwort (AES-256-GCM, PBKDF2) für Notizen, Backups, Browser-Speicher, `.nx`-Dateien und JSON-Export.
-- Windows: Speicherort wird beim ersten Start abgefragt, Standard `%APPDATA%\NexusSpace`. Bisherige Daten vom Desktop werden kopiert. Speicherort später in den Einstellungen änderbar, Warnung bei OneDrive.
-- Ollama nur noch auf dem eigenen Rechner erlaubt (App, Windows-Programm und Linux-Dienst prüfen das). Ollama wird automatisch gesucht.
-- Obsidian-Glas ist wieder der Standard-Look; der Speicher-Tipp verdeckt die obere Leiste nicht mehr.
-- Linux: Hyprland-Einrichtung jetzt optional (`./install.sh --hyprland`), Dateien nur für den eigenen Benutzer lesbar.
-- Windows-Programm als Quellcode im Repository (C#, .NET Framework 4.6.2, WebView2).
-- Web-Version mit Beispielen für Netlify, Caddy und nginx inkl. Zugangsschutz.
+- Optional encryption with your own password (AES-256-GCM, PBKDF2) for notes, backups, browser storage, `.nx` files and JSON export.
+- Windows: asks for the storage location on first start, default `%APPDATA%\NexusSpace`. Existing data from the desktop is copied over. The storage location can be changed later in the settings; warning for OneDrive.
+- Ollama is only allowed on your own computer (checked by the app, the Windows program and the Linux service). Ollama is detected automatically.
+- Obsidian Glass is the default look again; the storage tip no longer covers the top bar.
+- Linux: Hyprland setup is now optional (`./install.sh --hyprland`), files are readable only by your own user.
+- Windows program as source code in the repository (C#, .NET Framework 4.6.2, WebView2).
+- Web version with examples for Netlify, Caddy and nginx including access protection.
 
-### Sicherheitsprüfung (vor der Veröffentlichung)
-- Import und geladene Dateien werden vor der Übernahme geprüft (Typen, IDs, Farben, Zahlen). Alle Werte aus Dateien werden beim Anzeigen sicher maskiert. Ein Import übernimmt keine Einstellungen mehr; vorher wird automatisch ein Backup angelegt.
-- Anhänge werden nur direkt geöffnet, wenn der Dateityp auf einer Erlaubtliste steht (Windows, Linux). Nur Anhänge, die eine Notiz wirklich verwendet, werden gespeichert.
-- Links öffnen nur noch `http`, `https` und `mailto`, ohne Zugriff auf die App (`noopener`).
-- Content-Security-Policy ohne `unsafe-inline` für Skripte (Prüfsummen, unter Linux zusätzlich Nonce).
-- Linux: neuer Zugangsschlüssel bei jedem Start, nicht mehr in der Prozessliste; Prüfung, ob wirklich NexusSpace auf dem Port läuft; Host-Prüfung bei allen Anfragen; Rechte 700/600 beim Start.
-- Ollama-Brücke (Windows, Linux): nur Port 11434 und `/api/`, keine Weiterleitungen, kein Proxy.
-- Speicherfehler werden angezeigt statt verschluckt. Unlesbare Daten beim Start werden aufgehoben statt überschrieben.
-- Beim Einschalten der Verschlüsselung: Angebot, alte unverschlüsselte Backups (und unter Windows die alte Desktop-Kopie) zu löschen.
-- Windows: Warnung bei allen bekannten Cloud-Ordnern. `Installieren.bat` kopiert nur die Programmdateien.
-- Linux: `install.sh` mit `umask 077`, Pakete nur nach Bestätigung.
-- Web-Beispiele (Netlify, Caddy, nginx): Sicherheits-Header inkl. CSP `frame-ancestors 'none'` auf allen Seiten.
-- Build: Actions auf feste Commits, NuGet-Lock-Datei, Dependabot, `SHA256SUMS.txt` zu jedem Release.
-- Dokumentation: vollständige Angaben, was unverschlüsselt bleibt und wann doch Netzverbindungen entstehen; vollständiger OFL-Lizenztext für Rajdhani.
+### Security review (before publication)
+- Imports and loaded files are checked before they are applied (types, IDs, colors, numbers). All values from files are safely escaped when displayed. An import no longer applies settings; a backup is created automatically beforehand.
+- Attachments are only opened directly if their file type is on an allowlist (Windows, Linux). Only attachments that a note actually uses are stored.
+- Links only open `http`, `https` and `mailto`, without access to the app (`noopener`).
+- Content Security Policy without `unsafe-inline` for scripts (hashes, plus a nonce on Linux).
+- Linux: new access key on every start, no longer visible in the process list; check whether NexusSpace is really running on the port; host check for all requests; permissions 700/600 at startup.
+- Ollama bridge (Windows, Linux): only port 11434 and `/api/`, no redirects, no proxy.
+- Storage errors are shown instead of being swallowed. Unreadable data at startup is kept instead of being overwritten.
+- When encryption is turned on: option to delete old unencrypted backups (and on Windows the old desktop copy).
+- Windows: warning for all known cloud folders. `Install.bat` only copies the program files.
+- Linux: `install.sh` with `umask 077`, packages only after confirmation.
+- Web examples (Netlify, Caddy, nginx): security headers including CSP `frame-ancestors 'none'` on all pages.
+- Build: Actions pinned to fixed commits, NuGet lock file, `SHA256SUMS.txt` for every release.
+- Documentation: complete information on what remains unencrypted and when network connections do occur; full OFL license text for Rajdhani.
 
-### Nachbesserung
-- Inhalte werden beim Laden/Import nie mehr gekürzt (Text, HTML, Mappen, Striche, Anhänge, Verknüpfungen). Unbekannte Felder bleiben erhalten. Werden ungültige Einträge übersprungen, warnt die App und sichert das unveränderte Original. JSON-Export warnt, wenn Anhänge über 60 MB nicht hineinpassen.
-- Windows: Alte Desktop-Kopie wird nur noch angeboten, wenn jede Datei nachweislich im neuen Speicherort liegt, und dann in den Papierkorb verschoben. Nie, wenn der Speicherort im alten Ordner liegt. Übernahme kopiert jetzt auch `Exporte`. Anhang-IDs wie in der App (`A–Z a–z 0–9 _ -`).
-- Linux/Hyprland: feste Startdatei, damit die Fensterregel unter Wayland greift (geprüft: App-ID `chrome-…nexusspace-start.html-Default`).
-- Windows: Eine Datei gilt nur noch als übernommen, wenn sie im aktuellen Speicherort vorhanden ist. Kann Windows die alte Desktop-Kopie nicht in den Papierkorb legen, fragt Windows vor dem endgültigen Löschen.
-- Gesicherte Originale im Browser-Speicher werden beim Einschalten der Verschlüsselung mitverschlüsselt und zum Löschen angeboten.
-- Ein Zusatzfeld `nxenc` in einer Datei sperrt die App nicht mehr.
-- Die Warnung „Speicher voll“ bleibt stehen, bis man sie antippt.
+### Follow-up fixes
+- Content is never truncated anymore when loading/importing (text, HTML, folders, strokes, attachments, links). Unknown fields are kept. If invalid entries are skipped, the app warns and saves the unchanged original. JSON export warns if attachments over 60 MB do not fit.
+- Windows: the old desktop copy is only offered for removal if every file is verifiably present in the new storage location, and is then moved to the recycle bin. Never if the storage location is inside the old folder. Migration now also copies `Exporte`. Attachment IDs as in the app (`A–Z a–z 0–9 _ -`).
+- Linux/Hyprland: fixed start file so the window rule works under Wayland (verified: app ID `chrome-…nexusspace-start.html-Default`).
+- Windows: a file only counts as migrated if it exists in the current storage location. If Windows cannot move the old desktop copy to the recycle bin, it asks before deleting it permanently.
+- Saved originals in browser storage are encrypted as well when encryption is turned on, and the app offers to delete them.
+- An extra `nxenc` field in a file no longer locks the app.
+- The “Storage full” warning stays visible until you tap it.

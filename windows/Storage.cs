@@ -51,8 +51,8 @@ namespace NexusSpace
                 CopyData(LegacyRoot, chosen);
                 RecordMigration(LegacyRoot, chosen);   // Nachweis, welche Dateien vollständig übernommen wurden
                 MessageBox.Show(
-                    "Deine bisherigen Notizen vom Desktop (App Files\\NexusSpace) wurden nach\n\n" + chosen +
-                    "\n\nkopiert. Der alte Ordner auf dem Desktop bleibt unverändert. Wenn alles da ist, kannst du ihn löschen.",
+                    "Your previous notes from the desktop (App Files\\NexusSpace) were copied to\n\n" + chosen +
+                    "\n\n. The old folder on the desktop remains unchanged. Once everything is there, you can delete it.",
                     "NexusSpace", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             return chosen;
@@ -133,7 +133,7 @@ namespace NexusSpace
             }
             // Verknüpfungen/Junctions im Ordner: nicht automatisch löschen
             if (Directory.GetDirectories(LegacyRoot, "*", SearchOption.AllDirectories).Any(d => (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0))
-                missing.Add("(Ordner enthält Verknüpfungen auf andere Ordner)");
+                missing.Add("(folder contains links to other folders)");
             return missing;
         }
 
@@ -177,7 +177,7 @@ namespace NexusSpace
         {
             using (var fb = new FolderBrowserDialog())
             {
-                fb.Description = "Ordner für deine NexusSpace-Notizen wählen. Darin werden die Unterordner Daten, Anhänge und Exporte angelegt.";
+                fb.Description = "Choose a folder for your NexusSpace notes. The subfolders Daten, Anhänge and Exporte will be created inside it.";
                 fb.ShowNewFolderButton = true;
                 if (!string.IsNullOrEmpty(start) && Directory.Exists(start)) fb.SelectedPath = start;
                 if (fb.ShowDialog(owner) != DialogResult.OK || string.IsNullOrEmpty(fb.SelectedPath)) return null;
@@ -187,8 +187,8 @@ namespace NexusSpace
                     p = Path.Combine(p, "NexusSpace");
                 string cloud = CloudName(p);
                 if (cloud != null && MessageBox.Show(owner,
-                        "Dieser Ordner wird anscheinend mit " + cloud + " synchronisiert. Deine Notizen liegen dann auch auf den Servern dieses Anbieters.\n\n" +
-                        "Tipp: Schalte in NexusSpace die Verschlüsselung ein (Einstellungen → Verschlüsselung).\n\nTrotzdem diesen Ordner verwenden?",
+                        "This folder seems to be synced with " + cloud + ". Your notes would then also be stored on this provider’s servers.\n\n" +
+                        "Tip: Turn on encryption in NexusSpace (Settings → Encryption).\n\nUse this folder anyway?",
                         "NexusSpace", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                     return null;
                 return p;
@@ -200,7 +200,7 @@ namespace NexusSpace
             string result = null;
             using (var f = new Form())
             {
-                f.Text = "NexusSpace – Speicherort";
+                f.Text = "NexusSpace – Storage location";
                 f.FormBorderStyle = FormBorderStyle.FixedDialog;
                 f.MaximizeBox = false; f.MinimizeBox = false;
                 f.StartPosition = FormStartPosition.CenterScreen;
@@ -210,14 +210,14 @@ namespace NexusSpace
                 f.ForeColor = Color.FromArgb(235, 235, 240);
                 f.Font = new Font("Segoe UI", 10f);
 
-                var title = new Label { Text = "Wo sollen deine Notizen gespeichert werden?", AutoSize = false, Bounds = new Rectangle(20, 18, 480, 28), Font = new Font("Segoe UI Semibold", 12.5f) };
-                string info = "Empfohlen ist dein persönlicher Programmordner (AppData):\n" + AppDataRoot +
-                              "\n\nDort liegen die Notizen nur für deinen Windows-Benutzer und nicht auf dem Desktop. Du kannst den Ort später in den Einstellungen ändern.";
-                if (HasData(LegacyRoot)) info += "\n\nDeine bisherigen Notizen vom Desktop werden automatisch übernommen.";
+                var title = new Label { Text = "Where should your notes be stored?", AutoSize = false, Bounds = new Rectangle(20, 18, 480, 28), Font = new Font("Segoe UI Semibold", 12.5f) };
+                string info = "Recommended is your personal application folder (AppData):\n" + AppDataRoot +
+                              "\n\nThere, the notes are only accessible to your Windows user and not on the desktop. You can change the location later in the settings.";
+                if (HasData(LegacyRoot)) info += "\n\nYour previous notes from the desktop will be migrated automatically.";
                 var text = new Label { Text = info, AutoSize = false, Bounds = new Rectangle(20, 52, 480, 130), ForeColor = Color.FromArgb(180, 180, 190) };
 
-                var ok = new Button { Text = "AppData (empfohlen)", Bounds = new Rectangle(190, 196, 170, 34), FlatStyle = FlatStyle.System };
-                var other = new Button { Text = "Anderer Ordner …", Bounds = new Rectangle(370, 196, 130, 34), FlatStyle = FlatStyle.System };
+                var ok = new Button { Text = "AppData (recommended)", Bounds = new Rectangle(190, 196, 170, 34), FlatStyle = FlatStyle.System };
+                var other = new Button { Text = "Other folder …", Bounds = new Rectangle(370, 196, 130, 34), FlatStyle = FlatStyle.System };
                 ok.Click += (s, e) => { result = AppDataRoot; f.DialogResult = DialogResult.OK; };
                 other.Click += (s, e) =>
                 {

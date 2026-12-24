@@ -99,14 +99,14 @@ def zipdir(target, entries):
 
 def release(ver):
     base = f'NexusSpace-{ver}'
-    docs = [(os.path.join(ROOT, n), n) for n in ('LICENSE', 'DATENSCHUTZ.md', 'THIRD-PARTY-NOTICES.md')]
+    docs = [(os.path.join(ROOT, n), n) for n in ('LICENSE', 'PRIVACY.md', 'THIRD-PARTY-NOTICES.md')]
     # Linux (Arch, optional Hyprland)
     lin = [(APP, 'NexusSpace.html')] + [(os.path.join(ROOT, 'linux', n), n) for n in
-                                        ('nexusspace.py', 'install.sh', 'nexusspace.png', 'LIESMICH.md')]
+                                        ('nexusspace.py', 'install.sh', 'nexusspace.png', 'README.md')]
     zipdir(os.path.join(DIST, base + '-Linux.zip'), [(s, f'{base}-Linux/{a}') for s, a in lin + docs])
     # Web (selbst hosten)
     w = ['index.html', 'manifest.webmanifest', 'sw.js', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-         '_headers', 'netlify.toml', 'LIESMICH.md']
+         '_headers', 'netlify.toml', 'README.md']
     web = [(os.path.join(WEB, n), n) for n in w] + [(os.path.join(WEB, 'deploy', n), 'deploy/' + n)
                                                      for n in sorted(os.listdir(os.path.join(WEB, 'deploy')))]
     zipdir(os.path.join(DIST, base + '-Web.zip'), [(s, f'{base}-Web/{a}') for s, a in web + docs])
@@ -120,8 +120,8 @@ def release(ver):
                 full = os.path.join(dp, n)
                 win.append((full, os.path.relpath(full, exe_dir).replace(os.sep, '/')))
         win += [(APP, 'web/NexusSpace.html'), (os.path.join(ROOT, 'windows', 'nexusspace.ico'), 'nexusspace.ico'),
-                (os.path.join(ROOT, 'windows', 'Installieren.bat'), 'Installieren.bat'),
-                (os.path.join(ROOT, 'windows', 'LIESMICH.txt'), 'LIESMICH.txt')]
+                (os.path.join(ROOT, 'windows', 'Install.bat'), 'Install.bat'),
+                (os.path.join(ROOT, 'windows', 'README.txt'), 'README.txt')]
         zipdir(os.path.join(DIST, base + '-Windows.zip'), [(s, f'{base}-Windows/{a}') for s, a in win + docs])
     else:
         print('Windows übersprungen: erst  dotnet build windows -c Release  ausführen')

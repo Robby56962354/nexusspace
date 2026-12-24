@@ -1,7 +1,7 @@
-# Sicherheitslücken melden
+# Reporting security vulnerabilities
 
-Bitte melde Sicherheitsprobleme **nicht** als öffentliches Issue, sondern über
-GitHub → Tab „Security“ → „Report a vulnerability“ (private Meldung).
+Please do **not** report security problems as a public issue. Use
+GitHub → “Security” tab → “Report a vulnerability” (private report).
 
-Hilfreich sind: betroffene Version, System (Windows/Linux/Web), Schritte zum Nachstellen.
-Bitte hänge **keine echten Notizen** an.
+Helpful details: affected version, system (Windows/Linux/Web), steps to reproduce.
+Please do **not** attach any real notes.

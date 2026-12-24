@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""NexusSpace für Linux (Arch, optional Hyprland) – Gegenstück zur Windows-App.
+"""NexusSpace for Linux (Arch, optional Hyprland) – counterpart of the Windows app.
 
-Startet einen kleinen lokalen Dienst (nur 127.0.0.1) und öffnet NexusSpace als eigenes
-App-Fenster in Chromium/Chrome/Brave/Edge. Der Dienst übernimmt, was unter Windows die .exe macht:
-Speichern + Backups, Anhänge, Ordner öffnen und die Verbindung zu Ollama.
-Nur Python-Standardbibliothek, keine weiteren Pakete nötig.
+Starts a small local service (127.0.0.1 only) and opens NexusSpace as its own
+app window in Chromium/Chrome/Brave/Edge. The service handles what the .exe does on Windows:
+saving + backups, attachments, opening folders and the connection to Ollama.
+Python standard library only, no further packages needed.
 
-  nexusspace            öffnen (läuft es schon: Fenster nach vorne holen)
-  nexusspace --toggle   als Scratchpad ein-/ausblenden (Hyprland, special:nexus)
-  nexusspace --class    zeigt, wie Hyprland das Fenster nennt (für eigene Fensterregeln)
+  nexusspace            open (if already running: bring the window to the front)
+  nexusspace --toggle   show/hide as scratchpad (Hyprland, special:nexus)
+  nexusspace --class    shows how Hyprland names the window (for custom window rules)
 """
 import base64, datetime, glob, hashlib, hmac, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
@@ -212,7 +212,7 @@ def do_http(parts):
     # Datenschutz: nur Ollama auf diesem Rechner (Port 11434, Pfade unter /api/), keine Weiterleitungen
     if (u.hostname or '').lower() not in ('127.0.0.1', 'localhost', '::1') or port != 11434 \
             or not u.path.startswith('/api/') or '..' in u.path:
-        return f'http\n{rid}\n0\nNur Ollama auf diesem Gerät erlaubt (127.0.0.1:11434/api/…)'
+        return f'http\n{rid}\n0\nOnly Ollama on this device is allowed (127.0.0.1:11434/api/…)'
     url = urllib.parse.urlunsplit(('http', f'127.0.0.1:{port}', u.path, u.query, ''))
     req = urllib.request.Request(url, method='POST' if method == 'POST' else 'GET',
                                  data=body.encode('utf-8') if method == 'POST' else None,
@@ -267,9 +267,9 @@ def handle(msg):
                 open_path(stored)
             else:
                 open_path(ANHAENGE)
-                notify('Aus Sicherheitsgründen nur den Ordner geöffnet: ' + os.path.basename(stored))
+                notify('For security reasons, only the folder was opened: ' + os.path.basename(stored))
         else:
-            notify('Anhang nicht gefunden – liegt er noch in ' + ANHAENGE + '?')
+            notify('Attachment not found – is it still in ' + ANHAENGE + '?')
     elif cmd == 'delatt':
         p = rest.split('\n', 1)
         if len(p) == 2:
@@ -288,7 +288,7 @@ def handle(msg):
             except OSError:
                 pass
         _last_backup[0] = 0.0
-        return 'toast\nAlte Backups gelöscht'
+        return 'toast\nOld backups deleted'
     elif cmd == 'quit':
         QUIT.set()
     return ''
@@ -308,7 +308,7 @@ def page():
             'if(c==="full"){var on=m.slice(5)==="1";var p=full(on);if(on&&p&&p.catch)p.catch(later);return}'
             'if(c==="save")window.__nxLoaded=true;var o={method:"POST",headers:{"X-Nexus":T},body:m};if(m.length<60000)o.keepalive=true;'
             'fetch("/bridge",o).then(function(r){return r.text()}).then(function(t){if(t)emit(t);if(c==="quit")window.close()})'
-            '.catch(function(){if(c==="http"){var p=m.split("\\n");emit("http\\n"+p[1]+"\\n0\\nNexusSpace-Dienst nicht erreichbar")}})},'
+            '.catch(function(){if(c==="http"){var p=m.split("\\n");emit("http\\n"+p[1]+"\\n0\\nNexusSpace service not reachable")}})},'
             'addEventListener:function(t,f){if(t==="message")L.push(f)},removeEventListener:function(){}};'
             'window.NEXUS_LINUX={data:%s,skin:%s,hyprland:%s};'
             'addEventListener("pagehide",function(){var ok=window.__nxLoaded;try{ok=ok||loaded}catch(e){}if(!ok)return;var s=window.nxSnap?window.nxSnap():JSON.stringify(doc());if(!s)return;try{navigator.sendBeacon("/bridge?t="+T,new Blob(["save\\n"+s]))}catch(e){}});'
@@ -365,7 +365,7 @@ class H(BaseHTTPRequestHandler):
         try:
             out = handle(msg)
         except Exception as e:
-            print('Fehler:', e, file=sys.stderr)
+            print('Error:', e, file=sys.stderr)
             out = ''
         self._ok(out.encode('utf-8'))
 
@@ -456,7 +456,7 @@ def wait_window(sec=15):
 def toggle():
     """Scratchpad: NexusSpace auf special:nexus legen und ein-/ausblenden."""
     if not HYPR:
-        print('--toggle funktioniert nur unter Hyprland.', file=sys.stderr)
+        print('--toggle only works under Hyprland.', file=sys.stderr)
         return main()
     w = hypr_window()
     if not w:
@@ -474,10 +474,10 @@ def toggle():
 
 def show_class():
     if not HYPR:
-        return print('Keine Hyprland-Sitzung gefunden.')
+        return print('No Hyprland session found.')
     w = hypr_window()
     if not w:
-        return print('NexusSpace-Fenster nicht gefunden – erst starten, dann nochmal: nexusspace --class')
+        return print('NexusSpace window not found – start it first, then try again: nexusspace --class')
     print(f"class:        {w.get('class')}\ninitialClass: {w.get('initialClass')}\ntitle:        {w.get('title')}\n"
           f"workspace:    {w.get('workspace', {}).get('name')}")
 
@@ -486,7 +486,7 @@ def main():
     browser = find_browser()
     nobrowser = os.environ.get('NEXUS_NOBROWSER') == '1'
     if not browser and not nobrowser:
-        notify('Kein Chromium-Browser gefunden. Bitte installieren:  sudo pacman -S chromium')
+        notify('No Chromium browser found. Please install one:  sudo pacman -S chromium')
         sys.exit(1)
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
@@ -498,12 +498,12 @@ def main():
             if browser:
                 subprocess.Popen(browser_cmd(browser, launch_url(tok)), start_new_session=True)
             return
-        notify(f'Port {PORT} ist von einem anderen Programm belegt. Mit NEXUS_PORT=<anderer Port> nexusspace starten.')
+        notify(f'Port {PORT} is used by another program. Start nexusspace with NEXUS_PORT=<other port>.')
         sys.exit(1)
     write_private(TOKEN_FILE, TOKEN)
     tighten(STATE)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f'NexusSpace läuft auf http://127.0.0.1:{PORT}/\nDaten: {DATA}', file=sys.stderr)
+    print(f'NexusSpace is running at http://127.0.0.1:{PORT}/\nData: {DATA}', file=sys.stderr)
     if nobrowser:
         QUIT.wait()
         srv.shutdown()

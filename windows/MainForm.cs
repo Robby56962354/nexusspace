@@ -162,7 +162,7 @@ namespace NexusSpace
             }
             catch (Exception ex)
             {
-                MessageBox.Show("NexusSpace benötigt die Microsoft Edge WebView2-Runtime (bei Windows 11 vorinstalliert).\n\n" + ex.Message,
+                MessageBox.Show("NexusSpace requires the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).\n\n" + ex.Message,
                     "NexusSpace", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Close();
             }
@@ -221,7 +221,7 @@ namespace NexusSpace
             try
             {
                 if (Storage.HasData(target) && MessageBox.Show(this,
-                        "Im gewählten Ordner liegen schon NexusSpace-Notizen. Diese würden ab jetzt verwendet und deine aktuellen Notizen nicht dorthin kopiert.\n\nTrotzdem wechseln?",
+                        "The selected folder already contains NexusSpace notes. These would be used from now on, and your current notes would not be copied there.\n\nSwitch anyway?",
                         "NexusSpace", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                     return;
                 bool copy = !Storage.HasData(target);
@@ -229,12 +229,12 @@ namespace NexusSpace
                 Storage.Remember(target);
                 SetRoot(target);
                 Post("windata\n" + root);
-                if (copy) Post("toast\nSpeicherort geändert. Der alte Ordner bleibt erhalten, bis du ihn selbst löschst.");
-                else { Post("toast\nSpeicherort geändert."); Post("load\n" + ReadData()); }
+                if (copy) Post("toast\nStorage location changed. The old folder is kept until you delete it yourself.");
+                else { Post("toast\nStorage location changed."); Post("load\n" + ReadData()); }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Der Speicherort konnte nicht geändert werden:\n" + ex.Message, "NexusSpace",
+                MessageBox.Show(this, "The storage location could not be changed:\n" + ex.Message, "NexusSpace",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -253,10 +253,10 @@ namespace NexusSpace
             {
                 string method = p.Length > 1 ? p[1] : "GET";
                 var uri = new Uri(p.Length > 2 ? p[2] : string.Empty);
-                if (uri.Scheme != "http" && uri.Scheme != "https") throw new Exception("Nur http/https erlaubt");
+                if (uri.Scheme != "http" && uri.Scheme != "https") throw new Exception("Only http/https allowed");
                 // Datenschutz: Notizen dürfen nur an Ollama auf diesem Rechner gehen
                 if (!IsLoopback(uri) || uri.Port != 11434 || !uri.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal) || uri.AbsolutePath.Contains(".."))
-                    throw new Exception("Nur Ollama auf diesem Gerät erlaubt (127.0.0.1:11434/api/…)");
+                    throw new Exception("Only Ollama on this device is allowed (127.0.0.1:11434/api/…)");
                 if (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) uri = new UriBuilder(uri) { Host = "127.0.0.1" }.Uri;
                 var req = new HttpRequestMessage(method == "POST" ? HttpMethod.Post : HttpMethod.Get, uri);
                 if (method == "POST") req.Content = new StringContent(p.Length > 3 ? p[3] : string.Empty, Encoding.UTF8, "application/json");
@@ -279,10 +279,10 @@ namespace NexusSpace
         {
             // gleiche Regel wie die Prüfung in der App: [A-Za-z0-9_-]{1,64}
             if (string.IsNullOrEmpty(id) || id.Length > 64 || !id.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return null;
-            string n = name ?? "datei";
+            string n = name ?? "file";
             foreach (char bad in Path.GetInvalidFileNameChars()) n = n.Replace(bad, '_');
             n = n.Trim().Trim('.');
-            if (n.Length == 0) n = "datei";
+            if (n.Length == 0) n = "file";
             if (n.Length > 150) n = n.Substring(0, 150);
             string full = Path.GetFullPath(Path.Combine(attDir, id + "_" + n));
             return full.StartsWith(Path.GetFullPath(attDir), StringComparison.OrdinalIgnoreCase) ? full : null;
@@ -376,25 +376,25 @@ namespace NexusSpace
                 if (missing.Count > 0)
                 {
                     MessageBox.Show(this,
-                        "Auf dem Desktop liegt noch eine alte, unverschlüsselte Kopie deiner Notizen:\n\n" + legacy +
-                        "\n\nSie wird NICHT gelöscht, weil diese " + missing.Count + " Datei(en) nicht nachweislich in deinen aktuellen Speicherort übernommen wurden:\n\n" +
+                        "There is still an old, unencrypted copy of your notes on the desktop:\n\n" + legacy +
+                        "\n\nIt will NOT be deleted, because these " + missing.Count + " file(s) were not verifiably migrated to your current storage location:\n\n" +
                         string.Join("\n", missing.Take(15)) + (missing.Count > 15 ? "\n…" : "") +
-                        "\n\nBitte prüfe den Ordner und lösche ihn bei Bedarf selbst.",
+                        "\n\nPlease check the folder and delete it yourself if needed.",
                         "NexusSpace", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 string summary = string.Join("\n", all
-                    .GroupBy(r => r.Contains("\\") ? r.Substring(0, r.IndexOf('\\')) : "(Hauptordner)")
-                    .Select(g => "  " + g.Key + ": " + g.Count() + " Datei(en)"));
+                    .GroupBy(r => r.Contains("\\") ? r.Substring(0, r.IndexOf('\\')) : "(main folder)")
+                    .Select(g => "  " + g.Key + ": " + g.Count() + " file(s)"));
                 if (MessageBox.Show(this,
-                        "Auf dem Desktop liegt noch eine alte, unverschlüsselte Kopie deiner Notizen. Alle Dateien sind nachweislich in deinem aktuellen Speicherort vorhanden.\n\n" +
-                        "Ordner: " + legacy + "\n" + all.Count + " Dateien, " + (bytes / 1024.0 / 1024.0).ToString("0.0") + " MB:\n" + summary +
-                        "\n\nDiesen Ordner in den Papierkorb verschieben?", "NexusSpace",
+                        "There is still an old, unencrypted copy of your notes on the desktop. All files are verifiably present in your current storage location.\n\n" +
+                        "Folder: " + legacy + "\n" + all.Count + " files, " + (bytes / 1024.0 / 1024.0).ToString("0.0") + " MB:\n" + summary +
+                        "\n\nMove this folder to the recycle bin?", "NexusSpace",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 RecycleDirectory(legacy);
-                Post(Directory.Exists(legacy) ? "toast\nAlte Desktop-Kopie wurde nicht gelöscht" : "toast\nAlte Desktop-Kopie entfernt");
+                Post(Directory.Exists(legacy) ? "toast\nOld desktop copy was not deleted" : "toast\nOld desktop copy removed");
             }
-            catch (Exception ex) { Post("toast\nNicht gelöscht: " + ex.Message); }
+            catch (Exception ex) { Post("toast\nNot deleted: " + ex.Message); }
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -438,7 +438,7 @@ namespace NexusSpace
                     foreach (string f in Directory.GetFiles(BackupDir, "*.json"))
                         try { File.Delete(f); } catch { }
                 lastBackup = DateTime.MinValue; // nächstes Speichern legt sofort ein neues (verschlüsseltes) Backup an
-                Post("toast\nAlte Backups gelöscht");
+                Post("toast\nOld backups deleted");
             }
             catch { }
         }
@@ -452,7 +452,7 @@ namespace NexusSpace
                 Directory.CreateDirectory(exportDir);
                 using (var dlg = new SaveFileDialog
                 {
-                    Title = "NexusSpace – Speichern",
+                    Title = "NexusSpace – Save",
                     FileName = Path.GetFileName(e.ResultFilePath),
                     InitialDirectory = exportDir
                 })
