@@ -15,16 +15,10 @@
 <p align="center"><b>Newest version</b></p>
 
 <p align="center">
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="docs/readme/version-windows.svg" width="230" alt="Newest version, Windows"></a>
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="docs/readme/version-linux.svg" width="230" alt="Newest version, Linux"></a>
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="docs/readme/version-web.svg" width="230" alt="Newest version, Web"></a>
-</p>
-
-<p align="center">
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe"><img src="docs/readme/download-windows-en.png" width="205" alt="Download the setup for Windows"></a>
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage"><img src="docs/readme/download-linux-en.png" width="205" alt="Download the AppImage for Linux"></a>
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip"><img src="docs/readme/download-arch-en.png" width="205" alt="Download the package for Arch Linux"></a>
-<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip"><img src="docs/readme/download-web-en.png" width="205" alt="Download the web version"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe"><img src="docs/readme/version-windows-en.svg" width="205" alt="Download the setup for Windows"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage"><img src="docs/readme/version-linux-en.svg" width="205" alt="Download the AppImage for Linux"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip"><img src="docs/readme/version-arch-en.svg" width="205" alt="Download the package for Arch Linux"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip"><img src="docs/readme/version-web-en.svg" width="205" alt="Download the web version"></a>
 </p>
 
 <p align="center"><sub>These buttons always give you the newest version. There is also a <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-portable.zip">portable version for Windows</a>, <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/SHA256SUMS.txt">checksums</a> and a list of <a href="CHANGELOG.md">what is new</a>.</sub></p>
