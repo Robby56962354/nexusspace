@@ -34,7 +34,7 @@ jobs:
         run: python tools/build.py --release
       - name: Are the built files committed?
         shell: bash
-        run: git diff --exit-code -- app/NexusSpace.html app/NexusSpace.de.html web/index.html web/de.html web/sw.js || (echo "Please run 'python3 tools/build.py' locally and commit the result" && exit 1)
+        run: git diff --exit-code -- app/NexusSpace.html app/NexusSpace.de.html web/index.html web/de.html web/sw.js 'docs/readme/version-*.svg' || (echo "Please run 'python3 tools/build.py' locally and commit the result" && exit 1)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: NexusSpace-packages
