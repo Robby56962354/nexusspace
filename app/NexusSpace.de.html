@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-06B8CTrr+wA85LYaSh5pOoVQWNXWbR5HfVfbaV06zks=' 'sha256-r0Bbqj5VKp9cbAFnEriVHkerkPS4M3p3YKTFN86xUWo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-0+EGdnc//NHV8MGAXtuAFgMBszXTYAJFzm+IPWuMmrw=' 'sha256-7ZyOYgPXfaU1ntLaJmbmqBHnHNoUYRjkYF9QZ/fqWAU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -646,6 +646,18 @@ body:not(.clean) #tools.horiz #logo::after{left:calc(50% + 14px + var(--ld));rig
 #nv header::before{content:"";position:absolute;left:-6px;top:50%;width:60px;height:60px;margin-top:-30px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 65%);pointer-events:none}
 .note{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.45)}
 
+/* Hinweis: schon in einem anderen Fenster geöffnet */
+#nxTwo{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:16px;background:#08080b;color:#f4f4f6}
+#nxTwo[open]{display:grid;place-items:center}
+#nxTwo::backdrop{background:#08080b}
+#nxTwo>div{width:min(440px,100%);box-sizing:border-box;padding:24px;border-radius:20px;background:#141418;border:1px solid rgba(255,255,255,.12)}
+#nxTwo b{display:block;font-size:19px;line-height:1.3}
+#nxTwo p{margin:10px 0 0;font-size:15px;line-height:1.5;color:#b4b4c0}
+#nxTwo .btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+#nxTwo .btns:empty{display:none}
+#nxTwo .btn{min-height:44px;padding:10px 16px}
+#nxTwo .btn:last-child{background:#f4f4f6;color:#0a0a0d}
+#nxTwo[data-m=busy]{background:#08080bb0}#nxTwo[data-m=busy]::backdrop{background:none}
 /* Zeitlinie */
 #tl{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;
   background:radial-gradient(1400px 900px at 50% 110%,rgba(255,255,255,.07),transparent 60%),linear-gradient(180deg,#09090c,#040405);animation:nxPop .22s cubic-bezier(.2,.8,.2,1)}
@@ -1756,7 +1768,167 @@ try{ const l=localStorage.getItem('nx-lang'); if(l&&l!=='de'&&/^(en|de)$/.test(l
 'use strict';
 const APP_VERSION='1.7.0 Alpha';
 const LANG='de', LOC='de-DE';
-const NATIVE=(window.chrome&&window.chrome.webview)||null;
+/* ---------- Nur ein Fenster darf bearbeiten und speichern ----------
+   Zwei Fenster (oder Tabs) desselben Browser-Profils teilen sich Speicher und Notizdatei. Schreiben darf nur das Fenster
+   mit der Sperre (navigator.locks). Ohne diese Funktion gilt die Marke „nx-win“ allein. Hing das Fenster (oder schlief der
+   Rechner), weiß es noch nicht, ob ein anderes übernommen hat: dann wird vor dem nächsten Schreiben erst nachgefragt.
+   wait = noch nicht entschieden (Schreiben wird gemerkt), on = darf schreiben, off = gesperrt (schreibt nichts). */
+const NXHOST=(window.chrome&&window.chrome.webview)||null;
+const NXW=(()=>{
+  const NAME='nexusspace-window', TK='nx-win', DOC='nexusspace-v1', CFG='nexus-settings';
+  const id=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const P=Storage.prototype, get0=P.getItem, set0=P.setItem, del0=P.removeItem, clear0=P.clear;
+  let L=null; try{L=window.localStorage;}catch(e){}
+  const get=k=>{try{return L?get0.call(L,k):null;}catch(e){return null;}};
+  const put=(k,v)=>{try{if(L) v===null?del0.call(L,k):set0.call(L,k,v);}catch(e){return e;}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const boot=[get(DOC),get(CFG)];                          // womit diese Seite gestartet ist
+  let prev=null; try{prev=sessionStorage.getItem(TK);}catch(e){}   // Kennung vor dem Neuladen oder Sprachwechsel in diesem Tab
+  let state='wait', busy=false, asking=false, mode='', free=null, locks=null, decide, wake=null;
+  try{locks=window.isSecureContext&&navigator.locks||null;}catch(e){}
+  let decided=new Promise(r=>{decide=r;}), started=false, tick=0;
+  const early=new Map(), queue=[], jobs=new Set();
+  const T={flush:null,copy:null};                          // setzt die App weiter unten
+
+  /* Prüfung vor jedem Schreiben */
+  const taken=()=>{ const t=get(TK); return !!t&&t!==id; };
+  function now(){
+    if(state==='on'){ if(Date.now()-tick>2500) recheck(); else if(taken()) lose(); }
+    return state;
+  }
+  async function recheck(){
+    state='wait'; decided=new Promise(r=>{decide=r;});
+    if(locks) try{await locks.query();}catch(e){}
+    await sleep(150);                                      // jetzt sind Meldungen von anderen Fenstern angekommen
+    if(state!=='wait') return;
+    if(taken()) return lose();
+    start();
+  }
+  const on=()=>now()==='on';
+  const can=async()=>{ if(now()==='wait') await decided; return on(); };
+  const track=p=>{ const q=Promise.resolve(p).catch(()=>{}).finally(()=>jobs.delete(q)); jobs.add(q); return p; };
+  P.getItem=function(k){ return this===L&&state==='wait'&&early.has(String(k))?early.get(String(k)):get0.call(this,k); };
+  P.setItem=function(k,v){ if(this!==L) return set0.call(this,k,v); const s=now(); if(s==='wait') early.set(String(k),String(v)); else if(s==='on') set0.call(this,k,v); };
+  P.removeItem=function(k){ if(this!==L) return del0.call(this,k); const s=now(); if(s==='wait') early.set(String(k),null); else if(s==='on') del0.call(this,k); };
+  P.clear=function(){ if(this!==L||on()) clear0.call(this); };
+  const host=NXHOST&&{
+    postMessage(m){
+      const s=now(); if(s==='wait'){ queue.push(m); return; }
+      if(s==='on'||/^(min|full|isfull)(\n|$)/.test(m)) return NXHOST.postMessage(m);
+      if(m==='quit') window.NEXUS_LINUX?window.close():NXHOST.postMessage(m);   // Linux: „quit“ würde den Dienst auch für das andere Fenster beenden
+    },
+    addEventListener:(t,f)=>NXHOST.addEventListener(t,f)
+  };
+
+  /* Sperre holen: true = bekommen */
+  const viaLock=opt=>new Promise((res,rej)=>{
+    let got=false;
+    locks.request(NAME,opt,l=>{ res(got=!!l); return got?new Promise(r=>{free=r;}):undefined; })
+      .catch(e=>{ if(got) lose(); else rej(e); });          // got: ein anderes Fenster hat nach Rückfrage übernommen
+  });
+  async function viaMark(steal){
+    const t=get(TK); if(t&&t!==id&&t!==prev&&!steal) return false;
+    put(TK,id); await sleep(150);                          // starten zwei gleichzeitig, bleibt genau eine Kennung stehen
+    const n=get(TK); return n===id||!L||n===null;
+  }
+  async function take(steal){
+    let got;
+    if(locks) try{ got=await viaLock(steal?{steal:true}:{ifAvailable:true}); }catch(e){ locks=null; }
+    if(!locks) got=await viaMark(steal);
+    if(got) put(TK,id);
+    return got;
+  }
+  async function isFree(){
+    if(locks) try{ return !(await locks.query()).held.some(l=>l.name===NAME); }catch(e){}
+    const t=get(TK); return !t||t===id;
+  }
+  function drop(){ if(get(TK)===id) put(TK,null); const f=free; free=null; if(f) f(); }
+  function reload(){ try{sessionStorage.setItem(TK,id);}catch(e){} location.reload(); }
+
+  function start(){
+    state='on'; started=true; tick=Date.now(); try{sessionStorage.setItem(TK,id);}catch(e){}
+    let err=null; for(const [k,v] of early){ const e=put(k,v); if(e&&k===DOC) err=e; } early.clear();
+    queue.splice(0).forEach(m=>host.postMessage(m)); decide(true); view(); if(err) saveErr(err);
+  }
+  function stop(m){ state='off'; mode=m; early.clear(); queue.length=0; decide(false); view(); }
+  function lose(){ if(started&&state!=='off'){ free=null; stop('taken'); } }
+  (async()=>{
+    let got=await take();
+    for(let i=0;!got&&prev&&i<20;i++){ await sleep(100); got=await take(); }   // Neuladen, Sprachwechsel: die alte Seite gibt gerade erst frei
+    if(!got) return stop('open');
+    if(get(DOC)!==boot[0]||get(CFG)!==boot[1]) return reload();    // das vorige Fenster hat nach dem Einlesen noch gespeichert
+    start();
+  })();
+
+  /* Übergabe zwischen den Fenstern */
+  let ch=null; try{ch=new BroadcastChannel(NAME);}catch(e){}
+  const say=(t,to)=>{try{ch&&ch.postMessage({t,to,from:id});}catch(e){}};
+  async function give(to){
+    busy=true; view(); say('saving',to); const beat=setInterval(()=>say('saving',to),1000);
+    let ok=false; try{ ok=await T.flush(); await Promise.all([...jobs]); }catch(e){}
+    clearInterval(beat); busy=false;
+    if(state!=='on') return view();
+    if(!ok){ view(); return say('fail',to); }
+    stop('open'); drop(); say('given',to);
+  }
+  if(ch) ch.onmessage=e=>{ const d=e.data||{};
+    if(d.t==='ask') can().then(ok=>{ if(ok) busy?say('saving',d.from):give(d.from); });
+    else if(d.to===id&&wake) wake(d.t);
+  };
+  async function grab(steal){
+    for(let i=0;i<20;i++){ if(await take(steal)) return reload(); if(steal) break; await sleep(100); }
+    mode='open'; asking=false; view();                     // ein drittes Fenster war schneller
+  }
+  async function ask(){
+    if(asking) return; asking=true; mode='saving'; view();
+    if(await isFree()) return grab();
+    let last=Date.now(), first=last, end='', seen=false;
+    wake=t=>{ last=Date.now(); if(t==='saving') seen=true; else end=t; };
+    say('ask');
+    while(!end){
+      await sleep(200);
+      if(!end&&await isFree()) end='given';                // geschlossen oder abgestürzt
+      else if(!end&&(Date.now()-last>4000||Date.now()-first>60000)) end='dead';
+    }
+    wake=null;
+    if(end==='given') return grab();
+    asking=false; mode=end; view();
+  }
+  let quiet=0; setInterval(()=>{ if(state==='on'&&Date.now()-tick<=2500) tick=Date.now(); else now(); },500);
+  setInterval(async()=>{ if(state!=='off'||asking||mode==='taken'){ quiet=0; return; }
+    quiet=await isFree()?quiet+1:0; if(quiet>=3&&state==='off'&&!asking){ asking=true; mode='saving'; grab(); }   // länger frei als ein Neuladen dauert: hier weiter
+  },1000);
+  addEventListener('storage',e=>{ if(e.storageArea===L&&e.key===TK&&e.newValue&&e.newValue!==id) lose(); });
+  addEventListener('load',()=>addEventListener('pagehide',()=>{ if(get(TK)===id) put(TK,null); }));   // nach allen anderen, die beim Schließen noch speichern
+  addEventListener('pageshow',e=>{ if(e.persisted) reload(); });
+
+  /* Anzeige: liegt über allem und nimmt der App jede Eingabe ab */
+  const box=document.createElement('dialog'); box.id='nxTwo'; box.setAttribute('aria-labelledby','nxTwoT');
+  box.innerHTML='<div><b id="nxTwoT"></b><p role="status"></p><div class="btns"></div></div>'; document.body.append(box);
+  box.addEventListener('cancel',e=>e.preventDefault());
+  box.addEventListener('close',()=>{ if(state==='off'||busy) box.showModal(); });
+  for(const t of 'keydown keyup keypress beforeinput paste copy cut drop dragover wheel contextmenu pointerdown pointerup pointermove mousedown mouseup click dblclick touchstart touchmove touchend'.split(' '))
+    addEventListener(t,e=>{ if(started&&state!=='off'&&!busy) return; const own=box.contains(e.target);
+      if(own&&/^(click|pointer|mouse|touch)/.test(t)) return;
+      e.stopImmediatePropagation(); if(!own&&e.cancelable) e.preventDefault(); },{capture:true,passive:false});
+  function view(){
+    const show=busy||state==='off'; if(!show){ if(box.open) box.close(); return; }
+    const again=['Hier weiterarbeiten',ask], force=['Trotzdem übernehmen',()=>{ asking=true; mode='saving'; view(); grab(true); }], retry=['Nochmal versuchen',ask];
+    const LOSS=' Änderungen, die dort nicht gespeichert wurden, können hier fehlen.';
+    const [head,text,btn]=busy?['Speichert …','Gleich geht es in einem anderen Fenster weiter.',[]]
+      :mode==='saving'?['Einen Moment …','Das andere Fenster speichert erst alles.',[]]
+      :mode==='dead'?['Das andere Fenster antwortet nicht','Es wurde nichts geändert. Sieh zuerst im anderen Fenster nach, vielleicht ist dort eine Frage offen.'+LOSS,[force,retry]]
+      :mode==='fail'?['Das andere Fenster konnte nicht speichern','Es bleibt aktiv, damit nichts verloren geht. Sieh dort nach, zum Beispiel ob der Speicher voll ist.'+LOSS,[force,retry]]
+      :mode==='taken'?['Ein anderes Fenster hat übernommen','Dieses Fenster hat nicht geantwortet und ist jetzt gesperrt. Enthält es Änderungen, die dort fehlen, sichere sie zuerst als Datei.',[['Als Datei sichern',()=>T.copy&&T.copy()],again]]
+      :['NexusSpace ist schon geöffnet','Bearbeiten geht nur in einem Fenster. Das andere speichert alles, bevor es übergibt.',[again]];
+    box.dataset.m=busy?'busy':mode; box.querySelector('b').textContent=head; box.querySelector('p').textContent=text;
+    const r=box.querySelector('.btns'); r.textContent='';
+    for(const [l,f] of btn){ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent=l; b.onclick=f; r.append(b); }
+    if(!box.open) box.showModal(); r.lastChild&&r.lastChild.focus();
+  }
+  return Object.assign(T,{on,can,track,host,get off(){return state==='off';}});
+})();
+const NATIVE=NXW.host;
 const KEY='nexusspace-v1';
 const SET=Object.assign({fullscreen:false},(()=>{try{return JSON.parse(localStorage.getItem('nexus-settings')||'{}')}catch(e){return {}}})());
 if(!SET.tileV){ SET.tileV=1; delete SET.tile; }   // Kacheln sind ab Werk aus, der Knopf an der Kategorie schaltet sie ein
@@ -1932,7 +2104,7 @@ const NXC=(()=>{
   q('.c').onclick=()=>{hide(); const r=done; done=null; r&&r(null);};
   return {seal,open,idle,envOf,knows:e=>keys.has(kid(e.salt,e.iter)),isEnv,enable,disable,hash,on:()=>!!cur,askNew:()=>ask('set'),cached:'',seq:0};
 })();
-window.nxSnap=()=>{ if(NXLOCK||!natOk) return null; const f=liveFn; liveFn=null; if(f) f(); return NXC.on()?(NXC.cached||null):JSON.stringify(stamped()); };
+window.nxSnap=()=>{ if(NXLOCK||!natOk||!NXW.on()) return null; const f=liveFn; liveFn=null; if(f) f(); return NXC.on()?(NXC.cached||null):JSON.stringify(stamped()); };
 
 /* ---------- Prüfung aller geladenen Daten (Start, Import, .nx, Backups, Ordner) ----------
    Nur bekannte Felder mit gültigen Werten werden übernommen: IDs [A-Za-z0-9_-], Farben #hex,
@@ -2029,6 +2201,7 @@ const NXV=(()=>{
 const safeCol=NXV.col;
 /* Wurden beim Prüfen ungültige Einträge übersprungen, bleibt das unveränderte Original erhalten (IndexedDB) und der Nutzer wird gewarnt. */
 async function nxSealUnreadable(){
+  if(!await NXW.can()) return;
   const uk='nexusspace-v1-unlesbar';
   let uv=null; try{uv=localStorage.getItem(uk);}catch(e){return;}
   if(typeof uv!=='string') return;
@@ -2044,6 +2217,7 @@ function nxKeepOriginal(raw,where){
   const n=NXV.lost(); if(!n) return;
   const text=typeof raw==='string'?raw:JSON.stringify(raw);
   setTimeout(async()=>{
+    if(!await NXW.can()) return;             // das andere Fenster kümmert sich darum
     let sealed=text; try{sealed=await NXC.seal(text);}catch(e){}   // bei aktiver Verschlüsselung auch das Original verschlüsseln
     const name='NexusSpace_Original_'+stamp()+'.json';
     await idbSet('original:'+name,sealed);                         // Kopie bleibt im Browser-Speicher
@@ -2109,10 +2283,10 @@ function stickyWarn(m){
   w.textContent=m+'  ✕';
 }
 function save(){
-  if(NXLOCK) return; fsSoon(); nativeSave();
+  if(NXLOCK||NXW.off) return; fsSoon(); nativeSave();
   const j=JSON.stringify(stamped());
   if(!NXC.on()){NXC.seq++; NXC.cached=j; try{localStorage.setItem(KEY,j)}catch(e){saveErr(e);} return;}
-  const n=++NXC.seq; NXC.seal(j).then(x=>{if(n!==NXC.seq)return; NXC.cached=x; try{localStorage.setItem(KEY,x)}catch(e){saveErr(e);}}).catch(saveErr);
+  const n=++NXC.seq; NXC.last=NXC.seal(j).then(x=>{if(n!==NXC.seq)return; NXC.cached=x; try{localStorage.setItem(KEY,x)}catch(e){saveErr(e);}}).catch(saveErr);
 }
 let saveT; const saveSoon=()=>{clearTimeout(saveT);saveT=setTimeout(save,300)};
 function commit(){
@@ -2133,6 +2307,7 @@ function restore(s){
 let liveT=0, liveAt=0, liveFn=null;
 function liveSave(fn){ liveFn=fn; clearTimeout(liveT); if(!liveAt) liveAt=Date.now(); liveT=setTimeout(liveNow,Math.max(0,Math.min(900,liveAt+4000-Date.now()))); }
 function liveNow(){ clearTimeout(liveT); const f=liveFn; liveFn=null; liveAt=0; if(f){ f(); save(); } }
+addEventListener('visibilitychange',()=>{ if(!document.hidden) return; if(!ded.hidden) syncDoc(); liveNow(); save(); });   // im Hintergrund laufen Zeitgeber nur selten: vorher sichern
 addEventListener('pagehide',()=>{ const f=liveFn; liveFn=null; if(f) f(); save(); });
 const undo=()=>{if(hi>0){hi--;restore(hist[hi]);}};
 const redo=()=>{if(hi<hist.length-1){hi++;restore(hist[hi]);}};
@@ -3395,7 +3570,8 @@ $('#file').onchange=async e=>{
 const FS={h:null};
 const idb=()=>new Promise((res,rej)=>{const q=indexedDB.open('nexusspace-fs',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
 async function idbGet(k){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);});}catch(e){return null;}}
-async function idbSet(k,v){try{const d=await idb();await new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch(e){}}
+async function idbPut(fn){try{if(!await NXW.can()) return; const d=await idb(); if(!await NXW.can()) return; await new Promise(res=>{const t=d.transaction('k','readwrite');fn(t.objectStore('k'));t.oncomplete=()=>res();t.onerror=t.onabort=()=>res();});}catch(e){}}
+const idbSet=(k,v)=>NXW.track(idbPut(s=>s.put(v,k)));
 async function fsPerm(ask){
   if(!FS.h) return false;
   try{
@@ -3406,16 +3582,24 @@ async function fsPerm(ask){
 }
 let fsMsg='';
 function fsLabel(ok){fsMsg=FS.h?(ok?'✓ Gespeichert in „'+FS.h.name+'“':'Speicherort verbinden („'+FS.h.name+'“)'):'Speicherordner wählen …';}
-async function fsWrite(){
-  if(NXLOCK) return;
+/* Datei schreiben, aber nur solange dieses Fenster darf; ohne close() bleibt die alte Datei unverändert */
+async function fsPut(h,text){
+  if(!await NXW.can()) throw new Error('locked');
+  const w=await h.createWritable(); await w.write(text);
+  if(!await NXW.can()){ try{await w.abort();}catch(e){} throw new Error('locked'); }
+  await w.close();
+}
+const fsWrite=()=>NXW.track(fsWrite1());
+async function fsWrite1(){
+  if(NXLOCK||!await NXW.can()) return;
   if(!FS.h||!(await fsPerm(false))){fsLabel(false);return;}
   try{
-    const f=await FS.h.getFileHandle('nexusspace.json',{create:true}), w=await f.createWritable();
-    await w.write(await NXC.seal(JSON.stringify(doc(),null,1))); await w.close(); fsLabel(true);
+    const f=await FS.h.getFileHandle('nexusspace.json',{create:true});
+    await fsPut(f,await NXC.seal(JSON.stringify(doc(),null,1))); fsLabel(true);
     if(Date.now()-(FS.lastBk||0)>30*60*1000){
       FS.lastBk=Date.now();
-      const d=await FS.h.getDirectoryHandle('Backups',{create:true}), bf=await d.getFileHandle('nexusspace-'+stamp()+'.json',{create:true}), bw=await bf.createWritable();
-      await bw.write(await NXC.seal(JSON.stringify(doc()))); await bw.close();
+      const d=await FS.h.getDirectoryHandle('Backups',{create:true}), bf=await d.getFileHandle('nexusspace-'+stamp()+'.json',{create:true});
+      await fsPut(bf,await NXC.seal(JSON.stringify(doc())));
     }
   }catch(e){fsLabel(false);}
 }
@@ -3491,19 +3675,19 @@ setInterval(()=>{if(!document.hidden)renderScene();},60000);
 /* ---------- Native App (WebView2) ---------- */
 let nT=0, nForce=false, nFull=SET.fullscreen;
 function nativeSave(){
-  if(!NATIVE||NXLOCK) return;
+  if(!NATIVE||NXLOCK||NXW.off) return;
   clearTimeout(nT); nT=setTimeout(natSend,700);
 }
 /* Notizdatei: geschrieben wird erst, wenn die vorhandene Datei gelesen, geprüft und bei Schäden gesichert ist. */
 let natOk=false, natWhy=null, natKeep=null, natMiss=false, natBusy=null, natMore=false, natAck=null, natLate=0;
 async function natSend(){
-  if(!NATIVE||NXLOCK) return;
+  if(!NATIVE||NXLOCK||NXW.off) return;
   if(!natOk){ natMiss=true; if(natWhy&&!document.getElementById('nxFile')) natWhy(); return; }
   natMore=true;
   if(!natBusy) natBusy=(async()=>{       // immer nur ein Speichern unterwegs, sonst könnte ein älterer Stand zuletzt ankommen
-    while(natMore&&natOk&&!NXLOCK){
+    while(natMore&&natOk&&!NXLOCK&&!NXW.off){
       natMore=false; const d=JSON.stringify(stamped()), id=stampId(stampCur), j=await NXC.seal(d);
-      if(!natOk||NXLOCK) break;
+      if(!natOk||NXLOCK||!await NXW.can()) break;
       const ok=await new Promise(res=>{ const t=setTimeout(()=>{natAck=null;natLate++;res(false);},15000); natAck=v=>{clearTimeout(t);natAck=null;res(v);}; NATIVE.postMessage('save\n'+j); });
       if(ok) lsv('nx-file',id);          // dieser Stand steht sicher in der Datei
     }
@@ -3638,7 +3822,7 @@ async function exportJSON(){
 let bkT=0;
 function backupSoon(){if(!bkT)bkT=setTimeout(()=>{bkT=0;backupNow(false);},90000);}
 async function backupNow(manual){
-  if(NXLOCK) return;
+  if(NXLOCK||!await NXW.can()) return;
   const plain=JSON.stringify(doc()), h=NXC.hash(plain), notes=S.pages.reduce((a,p)=>a+(p.items||[]).filter(i=>i.type==='note').length,0), pages=S.pages.length;
   const list=(await idbGet('backups'))||[];
   if(!manual&&list[0]&&list[0].h===h) return;
@@ -3705,7 +3889,7 @@ async function encRewrite(){
     for(const k of originals) await idbDel(k);
   }
   if(NATIVE&&confirm('Ältere Backup-Dateien im Datenordner sind noch unverschlüsselt. Jetzt löschen? Ein neues, verschlüsseltes Backup wird sofort angelegt.')) NATIVE.postMessage('purgebackups');
-  if(!NATIVE&&FS.h&&confirm('Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?')){
+  if(NXW.on()&&!NATIVE&&FS.h&&confirm('Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?')){
     try{const d=await FS.h.getDirectoryHandle('Backups'); for await(const [n] of d.entries()) if(/^nexusspace-.*\.json$/.test(n)) await d.removeEntry(n); FS.lastBk=0; await fsWrite(); toast('Alte Backups gelöscht');}catch(e){}
   }
   alert('Verschlüsselung ist an.\n\nNicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte, Cloud-Kopien oder beschädigte Dateien, die als „nexusspace-beschaedigt-…“ oder „nexusspace-vorher-…“ im Datenordner liegen). Diese bitte bei Bedarf selbst löschen.');
@@ -3879,6 +4063,21 @@ function exportMD(){
   if(S.archive.length) md+=`## Archiv\n\n`+S.archive.map(a=>`- [x] ${String(a.text||'').split('\n')[0]}${a.cat?` _(${a.cat})_`:''}`).join('\n')+'\n';
   download(`NexusSpace_${stamp()}.md`,new Blob([md],{type:'text/markdown'})); toast('Markdown gespeichert');
 }
+
+/* Abgabe an ein anderes Fenster: alles fertig speichern. true = der Stand liegt sicher im Browser oder in der Notizdatei */
+NXW.flush=async()=>{
+  const a=document.activeElement; if(a&&a!==document.body&&!a.closest('#nxTwo')) a.blur();
+  if(!ded.hidden) syncDoc(); const f=liveFn; liveFn=null; if(f) f();
+  if(NXLOCK) return true;                                // noch nicht entsperrt: hier kann nichts geändert sein
+  clearTimeout(saveT); save(); await NXC.last;
+  let ok=false; try{ok=!!NXC.cached&&localStorage.getItem(KEY)===NXC.cached;}catch(e){}
+  if(NATIVE&&natOk){ clearTimeout(nT); await natSend(); ok=ok||lsv('nx-file')===stampId(stampCur); }
+  if(FS.h){ clearTimeout(fsT); await fsWrite(); }
+  if(bkT){ clearTimeout(bkT); bkT=0; await backupNow(false); }
+  if(NX.mode==='fsa'||NX.mode==='nat'){ await NX.flush(false); while(NX.busy) await new Promise(r=>setTimeout(r,50)); }
+  return ok;
+};
+NXW.copy=async()=>download('NexusSpace_'+stamp()+'.json',new Blob([await NXC.seal(JSON.stringify(doc()))],{type:'application/json'}));
 
 /* Beenden & Vollbild */
 function quitApp(){
@@ -4165,7 +4364,7 @@ const fmtSize=b=>b<1024?b+' B':b<1048576?Math.round(b/1024)+' KB':(b/1048576).to
 const ATT_MAX=40*1024*1024;
 let attTarget=[];
 async function idbKeys(){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('k').objectStore('k').getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>res([]);});}catch(e){return [];}}
-async function idbDel(k){try{const d=await idb();await new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').delete(k);t.oncomplete=()=>res();t.onerror=()=>res();});}catch(e){}}
+const idbDel=k=>NXW.track(idbPut(s=>s.delete(k)));
 const blobB64=b=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]||'');f.readAsDataURL(b);});
 const b64Blob=(b64,type)=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:type||''});};
 /* Links aus Notizen: nur http, https, mailto; im normalen Browser, ohne Zugriff auf NexusSpace */
@@ -4178,7 +4377,7 @@ function nxOpenLink(u){
 /* Nur diese Dateitypen öffnet NexusSpace direkt mit dem passenden Programm (Bilder, PDF, Text, Office ohne Makros) */
 const ATT_OK=/\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|pdf|txt|md|csv|rtf|docx|xlsx|pptx|odt|ods|odp|eml|mp3|m4a|wav|ogg|mp4|mov|webm)$/i;
 const attAllowed=n=>ATT_OK.test(String(n||'').trim().replace(/[.\s]+$/,''));
-async function nativeAtt(meta,blob){if(NATIVE) NATIVE.postMessage(`att\n${meta.id}\n${meta.name.replace(/[\r\n]/g,' ')}\n${await blobB64(blob)}`);}
+async function nativeAtt(meta,blob){if(NATIVE) NATIVE.postMessage(`att\n${meta.id}\n${meta.name.replace(/[\r\n]/g,' ')}\n${await NXW.track(blobB64(blob))}`);}
 async function addAttachment(it,file){
   if(file.size>ATT_MAX) return toast('Datei zu groß (max. 40 MB)');
   const meta={id:uid(),name:file.name||'Datei',size:file.size,type:file.type||''};
@@ -5642,7 +5841,7 @@ function unlink(){mode='none'; handle=null; name=''; ls('nx-name',''); ls('nx-mo
   if(NAT) NATIVE.postMessage('nxunlink'); setStatus('none'); toast('Verbindung zur Datei getrennt');}
 function schedule(){clearTimeout(wT); wT=setTimeout(()=>flush(false),1800);}
 async function flush(force){
-  if(NXLOCK) return;
+  if(NXLOCK||NXW.off) return;
   if(busy){again=true;return;} busy=true;
   try{
     const key=contentKey();
@@ -5665,7 +5864,7 @@ async function writeNow(){
         const other=await parse(await f.text());
         if((other.savedAt||0)>synced&&!(await resolveConflict(other))) return;
       }
-      const w=await handle.createWritable(); await w.write(text); await w.close();
+      await fsPut(handle,text);
       lastMod=(await handle.getFile()).lastModified;
     }
     synced=o.savedAt; ls('nx-sync-t',synced); setStatus('ok');
@@ -5734,7 +5933,7 @@ async function reconnect(){
 }
 // beim Zurückkehren zur App: wurde die Datei woanders geändert?
 async function check(){
-  if(document.hidden) return;
+  if(document.hidden||NXW.off) return;
   if(mode==='nat') return NATIVE.postMessage('nxcheck');
   if(mode!=='fsa'||!handle||busy) return;
   try{ if(await handle.queryPermission({mode:'readwrite'})!=='granted') return;
@@ -5786,7 +5985,7 @@ addEventListener('keydown',e=>{
   name=''; setStatus('none');
 })();
 
-return {open,saveAs,build,flush,get name(){return name;},get mode(){return mode;}};
+return {open,saveAs,build,flush,get busy(){return busy||again;},get name(){return name;},get mode(){return mode;}};
 })();
 
 /* ---------- Buchstaben-Stift (v1.6.0): Handschrift wird automatisch zur Notiz ----------
@@ -7044,8 +7243,8 @@ if(WIN||LIN){
   document.body.appendChild(wc);
   let full=false, hz=0;
   const setFull=on=>{full=on; document.body.classList.toggle('nxfull',on); if(!on) wc.classList.remove('show');};
-  if(WIN){ window.chrome.webview.addEventListener('message',e=>{ if(typeof e.data==='string'&&e.data.startsWith('full\n')) setFull(e.data.slice(5)==='1'); });
-    try{ setFull(!!SET.fullscreen); window.chrome.webview.postMessage('isfull'); }catch(e){} }
+  if(WIN){ NATIVE.addEventListener('message',e=>{ if(typeof e.data==='string'&&e.data.startsWith('full\n')) setFull(e.data.slice(5)==='1'); });
+    try{ setFull(!!SET.fullscreen); NATIVE.postMessage('isfull'); }catch(e){} }
   else { /* Fenster ohne Titelleiste (z. B. Hyprland): eigene Knöpfe bleiben sichtbar, die obere Leiste rückt daneben */
     const up=()=>{ const f=!!document.fullscreenElement, bare=!f&&outerHeight-innerHeight<8; setFull(f); if(document.body.classList.contains('nxbare')!==bare){ document.body.classList.toggle('nxbare',bare); window.nxDockLayout&&nxDockLayout(); } };
     document.addEventListener('fullscreenchange',()=>{up();setTimeout(up,400);}); addEventListener('resize',up); up(); setTimeout(up,900); }
@@ -7058,9 +7257,9 @@ if(WIN||LIN){
   wc.addEventListener('click',e=>{
     const b=e.target.closest('[data-w]'); if(!b) return; wc.classList.remove('show');
     const w=b.dataset.w;
-    if(w==='min') window.chrome.webview.postMessage('min');
-    else if(w==='win'){ if(WIN){ try{nFull=false;}catch(_){} window.chrome.webview.postMessage('full\n0'); setFull(false);} else $('#zfs').onclick(); }
-    else if(w==='close'){ (async()=>{try{ await natFlush(); }catch(_){} setTimeout(()=>window.chrome.webview.postMessage('quit'),150);})(); }
+    if(w==='min') NATIVE.postMessage('min');
+    else if(w==='win'){ if(WIN){ try{nFull=false;}catch(_){} NATIVE.postMessage('full\n0'); setFull(false);} else $('#zfs').onclick(); }
+    else if(w==='close'){ (async()=>{try{ await natFlush(); }catch(_){} setTimeout(()=>NATIVE.postMessage('quit'),150);})(); }
   });
 }
 })();

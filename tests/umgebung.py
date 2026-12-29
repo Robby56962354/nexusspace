@@ -1,5 +1,7 @@
 """Gemeinsame Hilfen: startet den Linux-Dienst in einem Temp-Ordner, nie mit echten Notizen."""
+import functools
 import http.client
+import http.server
 import json
 import os
 import shutil
@@ -7,6 +9,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -121,3 +124,31 @@ class Dienst:
 
     def doc(self):
         return json.loads(self.lies())
+
+
+class WebSeite:
+    """Die gebaute Web-Version über einen kleinen lokalen Server; statt der Notizdatei zählt nur der Browser-Speicher."""
+    def __init__(self):
+        self.tmp = tempfile.mkdtemp(prefix='nexus-web-')
+        self.proc = None
+
+    def start(self):
+        class Still(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+        port = getattr(self, 'port', 0)      # nach einem Neustart gleiche Adresse, sonst wäre der Browser-Speicher leer
+        self.proc = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Still, directory=os.path.join(ROOT, 'web')))
+        self.port = self.proc.server_address[1]
+        self.url = f'http://127.0.0.1:{self.port}/index.html'
+        threading.Thread(target=self.proc.serve_forever, daemon=True).start()
+        return self
+
+    def stop(self):
+        if self.proc:
+            self.proc.shutdown()
+            self.proc.server_close()
+            self.proc = None
+
+    def weg(self):
+        self.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)

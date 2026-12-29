@@ -12,7 +12,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from tests.umgebung import Dienst, board, texte
+from tests.umgebung import Dienst, WebSeite, board, texte
 
 # Einrichtung, Rundgang und Neuigkeiten sind schon erledigt
 FERTIG = """for (const [k, v] of [['nexus-settings', '{"setup":1,"tour":1,"fullscreen":false}'], ['nx-news', '1.7.0-4'], ['nx-ver', '1.7.0 Alpha']])
@@ -21,6 +21,8 @@ NOTIZEN = 'S.pages.flatMap(p => p.items.map(i => i.text))'
 
 
 class AppTest(unittest.TestCase):
+    dienst = True       # False: Web-Version ohne Notizdatei
+
     @classmethod
     def setUpClass(cls):
         cls.pw = sync_playwright().start()
@@ -98,7 +100,7 @@ class AppTest(unittest.TestCase):
         self.p.fill('#nxLock .p1', passwort)
         self.p.fill('#nxLock .p2', passwort)
         self.p.click('#nxLock .ok')
-        self.warte_auf(lambda: self.p.evaluate('NXC.on()') and 'nxenc' in self.d.doc(), 'Datei verschlüsselt', 15)
+        self.warte_auf(lambda: self.p.evaluate("() => NXC.on() && NXC.isEnv(localStorage.getItem('nexusspace-v1'))") and (not self.dienst or 'nxenc' in self.d.doc()), 'Datei verschlüsselt', 15)
         self.p.wait_for_timeout(500)
 
 
@@ -557,6 +559,381 @@ class Ordnerwechsel(AppTest):
         self.assertEqual(texte(self.d.doc()), ['im neuen Ordner'])
         self.assertIn('alter Ordner', self.p.evaluate("async () => (await idbGet('backups'))[0].json"))
         self.assertFalse(self.p.is_visible('#nxFile'))
+
+
+SICHTBAR = "() => { const d = document.querySelector('#nxTwo'); return d && d.open ? d.dataset.m : ''; }"
+# alles, was die Seite im Browser gespeichert hat (Marke des Fensters ausgenommen)
+SPEICHER = """async () => { const l = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== 'nx-win') l[k] = localStorage.getItem(k); }
+  const d = {}; for (const k of (await idbKeys()).sort()) d[k] = JSON.stringify(await idbGet(k)); return JSON.stringify([Object.entries(l).sort(), d]); }"""
+
+
+class ZweiFenster:
+    """Zwei Fenster im selben Browser-Profil. Läuft einmal mit dem Linux-Dienst und einmal mit der Web-Version."""
+
+    def fenster(self, warte=900, vorher=''):
+        p = self.ctx.new_page()
+        p.on('dialog', self.antwort)
+        p.on('pageerror', lambda e: self.fehler.append(str(e)))
+        if vorher:
+            p.add_init_script(vorher)
+        p.goto(self.d.url)
+        p.wait_for_timeout(warte)
+        return p
+
+    def notiz(self, p, text):
+        p.evaluate("t => { S.items.push({id: uid(), type: 'note', x: 40, y: 200, w: 210, h: 56, text: t, done: false, color: '#c8c8d4'}); commit(); }", text)
+
+    def zustand(self, p, erwartet, sek=8):
+        self.warte_auf(lambda: p.evaluate(SICHTBAR) == erwartet, f'Anzeige „{erwartet}“, ist „{p.evaluate(SICHTBAR)}“', sek)
+
+    def hier_weiter(self, p):
+        """„Hier weiterarbeiten“ drücken und warten, bis das Fenster neu geladen und aktiv ist."""
+        p.bring_to_front()
+        p.click('#nxTwo .btn:last-child')
+        self.aktiv(p)
+
+    def aktiv(self, p, sek=10):
+        def ja():
+            try:
+                return p.evaluate("() => NXW.on() && !document.querySelector('#nxTwo').open")
+            except Exception:       # lädt gerade neu
+                return False
+        self.warte_auf(ja, 'Fenster ist aktiv', sek)
+
+    def notizen(self, p):
+        return sorted(p.evaluate(NOTIZEN))
+
+    def endstand(self, *erwartet):
+        """Alles schließen, neu öffnen: stehen alle Notizen da (und beim Dienst auch in der Datei)?"""
+        self.neustart()
+        self.assertEqual(self.notizen(self.p), sorted(erwartet))
+        if self.dienst:
+            self.warte_auf(lambda: sorted(texte(self.d.doc())) == sorted(erwartet), 'in der Notizdatei')
+        self.assertEqual(self.fehler, [])
+
+    def test_wie_gemeldet(self):
+        """Fenster 1 ändert, Fenster 2 ändert, beide zu: nichts darf fehlen."""
+        a = self.auf()
+        b = self.fenster()
+        self.notiz(a, 'aus Fenster 1')
+        a.wait_for_timeout(2000)
+        if b.evaluate(SICHTBAR):
+            self.hier_weiter(b)
+        self.notiz(b, 'aus Fenster 2')
+        b.wait_for_timeout(1000)
+        b.close(run_before_unload=True)
+        a.close(run_before_unload=True)
+        time.sleep(0.4)
+        self.endstand('aus Fenster 1', 'aus Fenster 2')
+
+    def test_hinweis_und_uebergabe(self):
+        a = self.auf()
+        self.assertEqual(a.evaluate(SICHTBAR), '')
+        self.notiz(a, 'eins')
+        b = self.fenster()
+        self.zustand(b, 'open')
+        self.assertIn('NexusSpace is already open', b.inner_text('#nxTwo'))
+        self.assertEqual(b.inner_text('#nxTwo .btn'), 'Continue here')
+        # letzte Änderung direkt vor der Übergabe, ohne auf das verzögerte Speichern zu warten
+        self.notiz(a, 'zwei')
+        self.hier_weiter(b)
+        self.assertEqual(self.notizen(b), ['eins', 'zwei'])
+        self.zustand(a, 'open')
+        self.notiz(b, 'drei')
+        self.hier_weiter(a)      # und wieder zurück
+        self.assertEqual(self.notizen(a), ['drei', 'eins', 'zwei'])
+        self.zustand(b, 'open')
+        self.endstand('drei', 'eins', 'zwei')
+
+    def test_text_beim_tippen_geht_mit(self):
+        a = self.auf()
+        self.notiz(a, 'Anfang')
+        a.wait_for_timeout(300)
+        b = self.fenster()
+        a.bring_to_front()
+        a.evaluate('() => startEdit(S.items[0].id)')
+        a.wait_for_timeout(100)
+        a.keyboard.type(' und Ende')
+        self.hier_weiter(b)
+        self.assertIn('und Ende', self.notizen(b)[0])
+
+    def test_gesperrtes_fenster_schreibt_nichts(self):
+        a = self.auf()
+        self.notiz(a, 'bleibt')
+        a.wait_for_timeout(1200)
+        b = self.fenster(2500)
+        self.zustand(b, 'open')
+        speicher = a.evaluate(SPEICHER)
+        datei = self.d.lies() if self.dienst else None
+        gesendet = []
+        b.on('request', lambda r: gesendet.append((r.post_data or '')[:20]) if r.method == 'POST' else None)
+        # alle Wege, auf denen die App schreibt, auch mit Tasten
+        b.evaluate("""async () => {
+            window.GESCHRIEBEN = [];
+            const datei = n => ({name: n, kind: 'file', queryPermission: async () => 'granted', getFile: async () => new File(['{}'], n),
+                createWritable: async () => { GESCHRIEBEN.push(n); return {write: async () => {}, close: async () => {}, abort: async () => {}}; }});
+            FS.h = {name: 'Ordner', queryPermission: async () => 'granted', getFileHandle: async n => datei(n), getDirectoryHandle: async () => ({getFileHandle: async n => datei(n)})};
+            S.items.push({id: uid(), type: 'note', x: 0, y: 0, w: 200, h: 56, text: 'verboten', color: '#c8c8d4'});
+            commit(); save(); saveSet(); nativeSave(); await fsWrite(); await backupNow(true); await NX.flush(true);
+            await idbSet('test', 1); await idbDel('backups'); localStorage.setItem('test', '1'); localStorage.removeItem('nexus-settings');
+            await addAttachment(S.items[0], new File(['x'], 'x.txt'));
+            await natSend();
+        }""")
+        b.keyboard.press('Control+z')
+        b.keyboard.press('n')
+        b.wait_for_timeout(2500)
+        self.assertEqual(b.evaluate('GESCHRIEBEN'), [])
+        self.assertEqual(b.evaluate('window.nxSnap()'), None)
+        b.close(run_before_unload=True)
+        time.sleep(0.6)
+        self.assertEqual([g for g in gesendet if not g.startswith('full')], [])
+        self.assertEqual(a.evaluate(SPEICHER), speicher)
+        if self.dienst:
+            self.assertEqual(self.d.lies(), datei)
+        self.notiz(a, 'geht weiter')
+        a.wait_for_timeout(1200)
+        self.endstand('bleibt', 'geht weiter')
+
+    def test_verbundener_ordner_und_nx_datei_vor_der_uebergabe(self):
+        """Ordner und .nx-Datei sind fertig geschrieben, bevor das andere Fenster weitermacht."""
+        a = self.auf()
+        b = self.fenster()
+        a.evaluate("""() => {
+            window.DATEIEN = {};
+            const datei = n => ({name: n, kind: 'file', queryPermission: async () => 'granted', getFile: async () => new File([DATEIEN[n] || '{}'], n),
+                createWritable: async () => { let t = ''; return {write: async x => { t = x; await new Promise(r => setTimeout(r, 1500)); }, close: async () => { DATEIEN[n] = t; }, abort: async () => {}}; }});
+            FS.lastBk = Date.now(); FS.h = {name: 'Ordner', queryPermission: async () => 'granted', getFileHandle: async n => datei(n)};
+        }""")
+        self.notiz(a, 'im Ordner')
+        self.hier_weiter(b)
+        self.assertIn('im Ordner', a.evaluate("() => DATEIEN['nexusspace.json'] || ''"))
+
+    def test_geschlossen(self):
+        """Das aktive Fenster wird geschlossen: das andere macht mit dem letzten Stand weiter."""
+        a = self.auf()
+        b = self.fenster()
+        self.notiz(a, 'kurz vor Schluss')
+        a.close(run_before_unload=True)
+        self.p = b
+        self.aktiv(b)
+        self.assertEqual(self.notizen(b), ['kurz vor Schluss'])
+
+    def test_abgestuerzt(self):
+        a = self.auf()
+        self.notiz(a, 'vor dem Absturz')
+        a.wait_for_timeout(1200)
+        b = self.fenster()
+        self.zustand(b, 'open')
+        self.p = b
+        try:
+            a.goto('chrome://crash', timeout=3000)
+        except Exception:
+            pass
+        self.aktiv(b)
+        self.assertEqual(self.notizen(b), ['vor dem Absturz'])
+        self.notiz(b, 'danach')
+        b.wait_for_timeout(1000)
+        self.endstand('vor dem Absturz', 'danach')
+
+    def test_keine_antwort(self):
+        """Hängt das andere Fenster, wird gefragt. Nach „Trotzdem übernehmen“ schreibt es auch nach dem Aufwachen nichts mehr."""
+        a = self.auf()
+        self.notiz(a, 'sicher')
+        a.wait_for_timeout(1200)
+        b = self.fenster()
+        self.p = b
+        a.evaluate("""() => { setTimeout(() => { S.items.push({id: uid(), type: 'note', x: 0, y: 0, w: 200, h: 56, text: 'ungesichert', color: '#c8c8d4'});
+            const t = Date.now(); while (Date.now() - t < 9000); save(); saveSet(); }, 50); }""")
+        b.bring_to_front()
+        b.wait_for_timeout(200)
+        b.click('#nxTwo .btn')
+        self.zustand(b, 'dead')
+        self.assertFalse(b.evaluate('NXW.on()'))
+        self.assertEqual(b.locator('#nxTwo .btn').all_inner_texts(), ['Take over anyway', 'Try again'])
+        b.click('#nxTwo .btn:first-child')
+        self.aktiv(b)
+        self.notiz(b, 'neu')
+        self.zustand(a, 'taken', 12)
+        with a.expect_download() as dl:      # die Änderung im alten Fenster lässt sich noch sichern
+            a.click('#nxTwo .btn:first-child')
+        with open(dl.value.path(), encoding='utf-8') as f:
+            self.assertIn('ungesichert', f.read())
+        a.wait_for_timeout(1000)
+        self.assertTrue(b.evaluate('NXW.on()'))
+        self.endstand('sicher', 'neu')
+
+    def test_haenger_ohne_uebernahme(self):
+        """Hing das Fenster nur kurz und niemand hat übernommen, wird die Änderung danach ganz normal gespeichert."""
+        a = self.auf()
+        a.evaluate("""() => { const t = Date.now(); while (Date.now() - t < 3500); S.items.push({id: uid(), type: 'note', x: 0, y: 0, w: 200, h: 56, text: 'nach dem Hänger', color: '#c8c8d4'}); save(); }""")
+        a.wait_for_timeout(1500)
+        self.assertEqual(a.evaluate(SICHTBAR), '')
+        self.assertIn('nach dem Hänger', a.evaluate("() => localStorage.getItem('nexusspace-v1')"))
+        self.endstand('nach dem Hänger')
+
+    def test_drei_fenster_gleichzeitig(self):
+        """Gleichzeitig geöffnet: genau eines ist aktiv. Übernehmen zwei gleichzeitig, bleibt es auch dabei."""
+        self.auf()
+        for extra in ('', self.OHNE):
+            with self.subTest(ohne_locks=bool(extra)):
+                self.zu()
+                self.auf()
+                self.p.goto('about:blank')
+                f = [self.ctx.new_page() for _ in range(3)]
+                for p in f:
+                    if extra:
+                        p.add_init_script(extra)
+                    p.goto(self.d.url, wait_until='commit')
+                self.p = f[0]
+                aktive = lambda: [p for p in f if p.evaluate('NXW.on()')]
+                self.warte_auf(lambda: len(aktive()) == 1, 'genau ein aktives Fenster')
+                f[0].wait_for_timeout(1000)
+                self.assertEqual(len(aktive()), 1)
+                for p in f:
+                    if p not in aktive():
+                        p.evaluate("() => { document.querySelector('#nxTwo .btn').click(); }")
+                f[0].wait_for_timeout(3000)
+                self.warte_auf(lambda: len(aktive()) == 1, 'wieder genau eines')
+
+    def test_kann_nicht_speichern(self):
+        """Kann das aktive Fenster nirgends speichern, gibt es nicht ab."""
+        a = self.auf()
+        b = self.fenster()
+        a.evaluate("""() => { const s = Storage.prototype.setItem; window.ECHT = s;
+            Storage.prototype.setItem = function (k, v) { if (k === KEY) throw new DOMException('voll', 'QuotaExceededError'); return s.call(this, k, v); };
+            if (NATIVE) { natOk = false; } }""")
+        self.notiz(a, 'nur im Speicher von Fenster 1')
+        b.click('#nxTwo .btn')
+        self.zustand(b, 'fail')
+        self.assertTrue(a.evaluate('NXW.on()'))
+        self.assertEqual(a.evaluate(SICHTBAR), '')
+        a.evaluate('() => { Storage.prototype.setItem = ECHT; if (NATIVE) natOk = true; }')
+        self.hier_weiter(b)
+        self.assertEqual(self.notizen(b), ['nur im Speicher von Fenster 1'])
+
+    def test_neu_laden(self):
+        a = self.auf()
+        b = self.fenster()
+        for i in range(4):
+            self.notiz(a, f'n{i}')
+            a.reload()
+            a.wait_for_timeout(300)
+            self.aktiv(a)
+            self.zustand(b, 'open')
+        self.assertEqual(self.notizen(a), ['n0', 'n1', 'n2', 'n3'])
+        b.reload()
+        b.wait_for_timeout(600)
+        self.zustand(b, 'open')
+        self.assertTrue(a.evaluate('NXW.on()'))
+
+    def test_sprache(self):
+        a = self.auf()
+        b = self.fenster()
+        self.notiz(a, 'mit Umlaut ü')
+        a.evaluate("() => { const s = document.querySelector('#sLang'); s.value = 'de'; s.onchange({target: s}); }")
+        a.wait_for_timeout(1200)
+        self.aktiv(a)
+        self.assertEqual(a.evaluate('LANG'), 'de')
+        self.assertEqual(self.notizen(a), ['mit Umlaut ü'])
+        self.zustand(b, 'open')
+        self.hier_weiter(b)
+        self.warte_auf(lambda: b.evaluate('LANG') == 'de', 'auch das andere Fenster auf Deutsch')
+        self.aktiv(b)
+        self.zustand(a, 'open')
+        self.assertIn('NexusSpace ist schon geöffnet', a.inner_text('#nxTwo'))
+        self.assertEqual(a.inner_text('#nxTwo .btn'), 'Hier weiterarbeiten')
+        self.assertEqual(self.notizen(b), ['mit Umlaut ü'])
+
+    def test_verschluesselt(self):
+        a = self.auf()
+        self.notiz(a, 'geheim 1')
+        self.verschluesseln('mein passwort')
+        b = self.fenster()
+        self.zustand(b, 'open')
+        self.assertNotIn('geheim', b.evaluate('document.body.innerText'))
+        self.notiz(a, 'geheim 2')          # Verschlüsseln läuft noch, wenn die Übergabe beginnt
+        b.bring_to_front()
+        b.click('#nxTwo .btn')
+        self.aktiv(b)
+        self.p = b
+        self.entsperren('mein passwort')
+        self.warte_auf(lambda: self.notizen(b) == ['geheim 1', 'geheim 2'], 'entsperrt mit allen Notizen')
+        self.aktiv(b)
+        self.notiz(b, 'geheim 3')
+        b.wait_for_timeout(1200)
+        self.hier_weiter_verschluesselt(a, ['geheim 1', 'geheim 2', 'geheim 3'])
+        self.assertNotIn('geheim', a.evaluate("() => localStorage.getItem('nexusspace-v1')"))
+        if self.dienst:
+            self.assertNotIn(b'geheim', self.d.lies())
+        self.assertEqual(self.fehler, [])
+
+    def hier_weiter_verschluesselt(self, p, erwartet):
+        p.bring_to_front()
+        p.click('#nxTwo .btn')
+        self.aktiv(p)
+        self.p = p
+        self.entsperren('mein passwort')
+        self.warte_auf(lambda: self.notizen(p) == erwartet, 'entsperrt')
+
+    OHNE = "Object.defineProperty(Navigator.prototype, 'locks', {get: () => undefined});"
+
+    def test_ohne_locks(self):
+        """Browser ohne navigator.locks: gleiche Regeln über die Marke im Browser-Speicher."""
+        erstes = self.auf()
+        a = self.p = self.fenster(vorher=self.OHNE)
+        erstes.close()
+        a.reload()
+        a.wait_for_timeout(500)
+        self.aktiv(a)
+        self.assertEqual(a.evaluate('navigator.locks'), None)
+        self.notiz(a, 'eins')
+        b = self.fenster(vorher=self.OHNE)
+        self.zustand(b, 'open')
+        self.hier_weiter(b)
+        self.assertEqual(self.notizen(b), ['eins'])
+        self.zustand(a, 'open')
+        self.notiz(b, 'zwei')
+        b.reload()
+        b.wait_for_timeout(500)
+        self.aktiv(b)
+        self.p = a
+        b.close(run_before_unload=True)
+        self.aktiv(a)
+        self.assertEqual(self.notizen(a), ['eins', 'zwei'])
+        # Absturz: die Marke bleibt liegen, also wird gefragt statt verworfen
+        c = self.fenster(vorher=self.OHNE)
+        self.p = c
+        try:
+            a.goto('chrome://crash', timeout=3000)
+        except Exception:
+            pass
+        c.click('#nxTwo .btn')
+        self.zustand(c, 'dead')
+        c.click('#nxTwo .btn:first-child')
+        self.aktiv(c)
+        self.assertEqual(self.notizen(c), ['eins', 'zwei'])
+
+
+class ZweiFensterLinux(ZweiFenster, AppTest):
+    def test_schliessen_beendet_nicht_den_dienst(self):
+        """Das gesperrte Fenster über den Knopf der App schließen: das aktive speichert weiter in die Datei."""
+        a = self.auf()
+        b = self.fenster()
+        b.evaluate("() => { quitApp(); }")
+        time.sleep(1.2)
+        self.p = a
+        self.notiz(a, 'danach')
+        self.warte_auf(lambda: texte(self.d.doc()) == ['danach'], 'Dienst läuft noch')
+
+
+class ZweiFensterWeb(ZweiFenster, AppTest):
+    dienst = False
+
+    def setUp(self):
+        super().setUp()
+        self.d.weg()
+        self.d = WebSeite()
+        self.addCleanup(self.d.weg)
 
 
 if __name__ == '__main__':
