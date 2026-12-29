@@ -43,6 +43,11 @@
 - **English is the main language.** German is its own file and is only loaded when you select it.
 - **Windows installer** (per user, no administrator rights, with uninstaller; notes are kept). Replaces `Installieren.bat`. The ZIP is now portable.
 - **AppImage** for all Linux distributions. The launcher also finds Chromium as Flatpak or Snap and falls back to your default browser.
+- **Notes are safer (fixed after the first 1.7.0 Alpha download):** a damaged or unreadable notes file is never replaced silently. The app keeps an unchanged copy as `nexusspace-beschaedigt-….json` and shows a warning; if the copy fails, nothing is written.
+- **Closing right after a change:** on Linux the last change of a large board was missing in the notes file. It is now added at the next start. If the file is newer, it is loaded; if it is not certain which is newer, the app asks and overwrites nothing.
+- **Linux:** an interrupted or invalid save no longer replaces the notes file. Boards with many umlauts or emojis are written to the file again. Attachments with long names are saved and keep their ending (the ending on Windows, too).
+- **Windows:** switching to a folder that already contains notes loads them first, so they can no longer be overwritten.
+- **Encryption:** the number of key rounds stored in a file is kept, so files with a different number can still be opened after saving.
 
 Entries up to 1.6.9 are in German.
 
