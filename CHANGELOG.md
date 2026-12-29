@@ -48,6 +48,8 @@
 - **Linux:** an interrupted or invalid save no longer replaces the notes file. Boards with many umlauts or emojis are written to the file again. Attachments with long names are saved and keep their ending (the ending on Windows, too).
 - **Windows:** switching to a folder that already contains notes loads them first, so they can no longer be overwritten.
 - **Encryption:** the number of key rounds stored in a file is kept, so files with a different number can still be opened after saving.
+- **One window at a time:** two open windows (Linux) or tabs (web) no longer overwrite each other. A second one shows “NexusSpace is already open” with “Continue here”: the first window saves everything, hands over and is locked, then the second one loads the current state. If the other window does not answer, the app asks first. If it was closed or crashed, the waiting window continues.
+- **Timeline on phones:** the “+” button of the period bar is no longer cut off.
 
 Entries up to 1.6.9 are in German.
 
