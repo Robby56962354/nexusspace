@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-RD4KQwE0ami5fw0OkYEUwhcOrxzMIvcjW3XAJ9xQiA8=' 'sha256-r0Bbqj5VKp9cbAFnEriVHkerkPS4M3p3YKTFN86xUWo=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-E4IjcZg7bRCHdUKJfQxTOQ3ZNuSJURXYXP1Vswdanec=' 'sha256-r0Bbqj5VKp9cbAFnEriVHkerkPS4M3p3YKTFN86xUWo=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3623,6 +3623,8 @@ if(NATIVE){
     if(e.data.startsWith('saveerr\n')){natSaved(false);saveErr(new Error(e.data.slice(8)));return;}
     if(e.data.startsWith('windata\n')){window.NEXUS_WIN=Object.assign(window.NEXUS_WIN||{},{data:e.data.slice(8)});if(!$('#set').hidden)renderSettings();return;}
     if(e.data.startsWith('kept\n')||e.data.startsWith('keeperr\n')){ const r=natKeep, v=e.data.slice(e.data.indexOf('\n')+1); natKeep=null; if(r) r(e.data[4]==='\n'?{name:v}:{err:v}); return; }
+    if(e.data.startsWith('switch\n')){   // Windows: ab jetzt gilt ein anderer Ordner mit eigenen Notizen; erst laden, dann wieder speichern
+      natShut(null); natMiss=false; if(natAck) natAck(false); nForce=true; NATIVE.postMessage('load'); return; }
     if(e.data.startsWith('loaderr\n')){nForce=false;fileUnreadable(e.data.slice(8));return;}
     if(e.data.startsWith('loadbad\n')){nForce=false;NXC.idle().then(()=>fileBroken(''));return;}
     if(!e.data.startsWith('load\n')) return;

@@ -123,6 +123,7 @@ namespace NexusSpace
 
         // ---------- Schließen: erst die Seite speichern lassen ----------
         private bool closing;
+        private bool switching;   // Ordner mit eigenen Notizen gewählt, die App hat sie noch nicht geladen
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
@@ -272,7 +273,7 @@ namespace NexusSpace
                 case "full": SetFull(arg == "1"); break;
                 case "isfull": Post("full\n" + (FormBorderStyle == FormBorderStyle.None ? "1" : "0")); break;
                 case "save": Save(arg); break;
-                case "load": Post(LoadMessage()); break;
+                case "load": switching = false; Post(LoadMessage()); break;
                 case "keep": Post(KeepCopy(arg)); break;
                 case "http": _ = HttpAsync(arg); break;
                 case "att": SaveAtt(arg); break;
@@ -305,10 +306,11 @@ namespace NexusSpace
                 bool copy = !Storage.HasData(target);
                 if (copy) Storage.CopyData(root, target);
                 Storage.Remember(target);
+                switching = !copy;   // vor dem Laden nichts in den neuen Ordner schreiben
                 SetRoot(target);
                 Post("windata\n" + root);
                 if (copy) Post("toast\n" + Lang.T("Storage location changed. The old folder stays until you delete it yourself.", "Speicherort geändert. Der alte Ordner bleibt erhalten, bis du ihn selbst löschst."));
-                else { Post("toast\n" + Lang.T("Storage location changed.", "Speicherort geändert.")); Post(LoadMessage()); }
+                else { Post("toast\n" + Lang.T("Storage location changed.", "Speicherort geändert.")); Post("switch\n"); }
             }
             catch (Exception ex)
             {
@@ -481,6 +483,7 @@ namespace NexusSpace
 
         private void Save(string json)
         {
+            if (switching) return;
             if (string.IsNullOrWhiteSpace(json) || json.TrimStart()[0] != '{') return;
             try
             {

@@ -3599,6 +3599,8 @@ if(NATIVE){
     if(e.data.startsWith('saveerr\n')){natSaved(false);saveErr(new Error(e.data.slice(8)));return;}
     if(e.data.startsWith('windata\n')){window.NEXUS_WIN=Object.assign(window.NEXUS_WIN||{},{data:e.data.slice(8)});if(!$('#set').hidden)renderSettings();return;}
     if(e.data.startsWith('kept\n')||e.data.startsWith('keeperr\n')){ const r=natKeep, v=e.data.slice(e.data.indexOf('\n')+1); natKeep=null; if(r) r(e.data[4]==='\n'?{name:v}:{err:v}); return; }
+    if(e.data.startsWith('switch\n')){   // Windows: ab jetzt gilt ein anderer Ordner mit eigenen Notizen; erst laden, dann wieder speichern
+      natShut(null); natMiss=false; if(natAck) natAck(false); nForce=true; NATIVE.postMessage('load'); return; }
     if(e.data.startsWith('loaderr\n')){nForce=false;fileUnreadable(e.data.slice(8));return;}
     if(e.data.startsWith('loadbad\n')){nForce=false;NXC.idle().then(()=>fileBroken(''));return;}
     if(!e.data.startsWith('load\n')) return;
