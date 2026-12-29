@@ -185,8 +185,12 @@ def write_atomic(path, data):
 
 
 def do_save(js):
-    if not js.strip().startswith('{'):
-        return
+    try:     # nur ein vollständiges JSON-Objekt darf die gute Datei ersetzen (auch verschlüsselt ist es eins)
+        ok = isinstance(json.loads(js), dict)
+    except (ValueError, RecursionError):
+        ok = False
+    if not ok:
+        raise ValueError(T('incomplete data, the previous file was kept', 'unvollständige Daten, die bisherige Datei bleibt erhalten'))
     with _save_lock:
         write_atomic(DATAFILE, js)
         now = time.time()
@@ -301,8 +305,8 @@ def handle(msg):
     if cmd == 'save':
         try:
             do_save(rest)
-        except OSError as e:
-            return 'saveerr\n' + (e.strerror or str(e))
+        except (OSError, ValueError) as e:
+            return 'saveerr\n' + (getattr(e, 'strerror', None) or str(e))
     elif cmd == 'load':
         return load_data()
     elif cmd == 'keep':
@@ -444,10 +448,22 @@ class H(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.headers.get('Host', '').rsplit(':', 1)[0] not in ('127.0.0.1', 'localhost'):
             return self.send_error(403)
-        n = int(self.headers.get('Content-Length') or 0)
-        if n < 0 or n > 512 * 1024 * 1024:
+        length = self.headers.get('Content-Length') or '0'
+        if not re.fullmatch(r'[0-9]{1,12}', length):
+            return self.send_error(400)
+        n = int(length)
+        if n > 512 * 1024 * 1024:
             return self.send_error(413)
-        msg = self.rfile.read(n).decode('utf-8', 'replace')
+        raw = self.rfile.read(n)
+        if len(raw) < n:       # Verbindung mittendrin getrennt: verwerfen, nichts schreiben
+            self.close_connection = True
+            return
+        try:
+            msg = raw.decode('utf-8')
+        except UnicodeDecodeError:
+            msg = raw.decode('utf-8', 'replace')
+            if msg.startswith('save\n'):
+                msg = 'save\n'   # ungültige Zeichen nicht still ersetzen: do_save lehnt ab
         try:
             out = handle(msg)
         except Exception as e:
