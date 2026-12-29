@@ -117,7 +117,12 @@ def zipdir(target, entries):
     os.makedirs(DIST, exist_ok=True)
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
         for src, arc in entries:
-            z.write(src, arc)
+            # Rechte fest setzen: unter Windows gebaut fehlt sonst das Ausführrecht für ./install.sh
+            info = zipfile.ZipInfo.from_file(src, arc)
+            info.external_attr = (0o100755 if arc.endswith(('.sh', '.py')) else 0o100644) << 16
+            info.create_system, info.compress_type = 3, zipfile.ZIP_DEFLATED
+            with open(src, 'rb') as f:
+                z.writestr(info, f.read())
     print(os.path.relpath(target, ROOT))
 
 
