@@ -514,6 +514,12 @@ class SchnellesSchliessen(AppTest):
         self.assertEqual(texte(self.d.doc()), ['klein', 'nur in der Datei'])
         self.assertFalse(self.p.is_visible('#nxFile'))
 
+    def test_viele_umlaute(self):
+        """Der Browser begrenzt keepalive nach Bytes: unter 60000 Zeichen, aber über 64 KB."""
+        self.auf()
+        self.neue_notiz('ü' * 45000)
+        self.warte_auf(lambda: texte(self.d.doc()) == ['ü' * 45000], 'gespeichert')
+
     def test_zeiten_stehen_nicht_im_export(self):
         self.vorbereiten(gross=False)
         self.assertNotIn('savedBy', self.p.evaluate('Object.keys(doc())'))

@@ -394,7 +394,7 @@ def page(want):
             'addEventListener("pointerdown",go,true);addEventListener("keydown",go,true)}'
             'window.chrome=window.chrome||{};window.chrome.webview={postMessage:function(m){var i=m.indexOf("\\n"),c=i<0?m:m.slice(0,i);'
             'if(c==="full"){var on=m.slice(5)==="1";var p=full(on);if(on&&p&&p.catch)p.catch(later);return}'
-            'var o={method:"POST",headers:{"X-Nexus":T},body:m};if(m.length<60000)o.keepalive=true;'
+            'var o={method:"POST",headers:{"X-Nexus":T},body:m};if(m.length<60000&&new Blob([m]).size<60000)o.keepalive=true;'
             'fetch("/bridge",o).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){if(t)emit(t);if(c==="quit")window.close()})'
             '.catch(function(){if(c==="http"){var p=m.split("\\n");emit("http\\n"+p[1]+"\\n0\\nNexusSpace service not reachable")}'
             'else if({save:1,load:1,keep:1}[c])emit((c==="keep"?"keeperr":c+"err")+"\\nNexusSpace service not reachable")})},'
