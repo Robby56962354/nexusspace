@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-qAgBh5JKy+xioDtPy4YyhmARzBJ3Tnh6is8zrUI8xzs=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-7SivzCu/fqOdvejIAyfBQsmNn17Uq0be6m/YmQ6Pa9M=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3551,7 +3551,9 @@ async function fileIn(j,force){
     toast('Data loaded from folder'); return;
   }
   const o=fileOrder(f); NXBOOT=null;
-  if(o==='same'){ if(stampOf(f)) lsv('nx-file',stampId(stampOf(f))); natOpen(); return; }
+  if(o==='same'){ const s=stampOf(f);
+    if(s){ lsv('nx-file',stampId(s)); if(!stampCur||s.at>stampCur.at){ stampCur=s; stampKey=coreOf(f); } }   // weitere Änderungen müssen später sein als die Datei
+    natOpen(); return; }
   if(o==='browser'){ natOpen(); save(); toast('The last changes were added to the notes file'); return; }
   if(o==='file'&&await fileTake(text,f)){ toast('Newer state loaded from the file, the previous one is in the backups'); return; }
   fileUnclear(j);

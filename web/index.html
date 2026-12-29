@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-zBsBdsNZyZUKH5w7i0+5nwQSi/c1sZVMxVGTaFF6uEY=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w=' 'sha256-UluG7SzBnj56nQ1qqaHKGljvDwlvRa5ndpl5Z6+rQ3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-YmOD6eMCD63y6n9ADAHcm55/pBmykqvjU2MVAZaVosA=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w=' 'sha256-UluG7SzBnj56nQ1qqaHKGljvDwlvRa5ndpl5Z6+rQ3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3575,7 +3575,9 @@ async function fileIn(j,force){
     toast('Data loaded from folder'); return;
   }
   const o=fileOrder(f); NXBOOT=null;
-  if(o==='same'){ if(stampOf(f)) lsv('nx-file',stampId(stampOf(f))); natOpen(); return; }
+  if(o==='same'){ const s=stampOf(f);
+    if(s){ lsv('nx-file',stampId(s)); if(!stampCur||s.at>stampCur.at){ stampCur=s; stampKey=coreOf(f); } }   // weitere Änderungen müssen später sein als die Datei
+    natOpen(); return; }
   if(o==='browser'){ natOpen(); save(); toast('The last changes were added to the notes file'); return; }
   if(o==='file'&&await fileTake(text,f)){ toast('Newer state loaded from the file, the previous one is in the backups'); return; }
   fileUnclear(j);

@@ -514,6 +514,18 @@ class SchnellesSchliessen(AppTest):
         self.assertEqual(texte(self.d.doc()), ['klein', 'nur in der Datei'])
         self.assertFalse(self.p.is_visible('#nxFile'))
 
+    def test_gleicher_inhalt_von_geraet_mit_falscher_uhr(self):
+        """Gleicher Inhalt, aber die Uhr des anderen Geräts geht vor: spätere Änderungen hier bleiben trotzdem neuer."""
+        self.vorbereiten()
+        self.zu()
+        doc = self.d.doc()
+        self.d.schreibe({**doc, 'savedAt': doc['savedAt'] + 86400000, 'savedBy': 'fremdesgeraet1'})
+        self.neustart()
+        self.schnell_zu()
+        self.neustart()
+        self.assertIn('letzte Änderung', self.p.evaluate(NOTIZEN))
+        self.warte_auf(lambda: 'letzte Änderung' in texte(self.d.doc()), 'nachgetragen')
+
     def test_viele_umlaute(self):
         """Der Browser begrenzt keepalive nach Bytes: unter 60000 Zeichen, aber über 64 KB."""
         self.auf()

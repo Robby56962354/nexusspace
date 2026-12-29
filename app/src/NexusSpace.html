@@ -3551,7 +3551,9 @@ async function fileIn(j,force){
     toast('⟦Data loaded from folder¦Daten aus Ordner geladen⟧'); return;
   }
   const o=fileOrder(f); NXBOOT=null;
-  if(o==='same'){ if(stampOf(f)) lsv('nx-file',stampId(stampOf(f))); natOpen(); return; }
+  if(o==='same'){ const s=stampOf(f);
+    if(s){ lsv('nx-file',stampId(s)); if(!stampCur||s.at>stampCur.at){ stampCur=s; stampKey=coreOf(f); } }   // weitere Änderungen müssen später sein als die Datei
+    natOpen(); return; }
   if(o==='browser'){ natOpen(); save(); toast('⟦The last changes were added to the notes file¦Letzte Änderungen in die Notizdatei nachgetragen⟧'); return; }
   if(o==='file'&&await fileTake(text,f)){ toast('⟦Newer state loaded from the file, the previous one is in the backups¦Neueren Stand aus der Datei geladen, der bisherige liegt in den Backups⟧'); return; }
   fileUnclear(j);
