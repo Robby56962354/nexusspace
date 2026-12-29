@@ -12,7 +12,13 @@
 
 </div>
 
-<p align="center"><a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="https://img.shields.io/github/v/release/Robby56962354/nexusspace?style=for-the-badge&label=Neueste%20Version&labelColor=17171b&color=c8195a" alt="Neueste Version"></a></p>
+<p align="center"><b>Neueste Version</b></p>
+
+<p align="center">
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="docs/readme/version-windows.svg" width="230" alt="Neueste Version, Windows"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="docs/readme/version-linux.svg" width="230" alt="Neueste Version, Linux"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="docs/readme/version-web.svg" width="230" alt="Neueste Version, Web"></a>
+</p>
 
 <p align="center">
 <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe"><img src="docs/readme/download-windows-de.png" width="205" alt="Setup für Windows herunterladen"></a>
