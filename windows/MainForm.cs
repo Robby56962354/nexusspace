@@ -445,7 +445,8 @@ namespace NexusSpace
                 using (var r = new StreamReader(new MemoryStream(raw), new UTF8Encoding(false, true), true))
                 {
                     string text = r.ReadToEnd();
-                    return string.IsNullOrWhiteSpace(text) ? "loadbad\n" : "load\n" + text;   // leere Datei: es gab schon Notizen
+                    // leere Datei: es gab schon Notizen; Nullbyte (z. B. nach Stromausfall): die Nachricht an die App würde dort enden
+                    return string.IsNullOrWhiteSpace(text) || text.IndexOf('\0') >= 0 ? "loadbad\n" : "load\n" + text;
                 }
             }
             catch (DecoderFallbackException) { return "loadbad\n"; }
