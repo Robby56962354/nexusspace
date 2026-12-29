@@ -121,6 +121,24 @@ namespace NexusSpace
             Post("full\n" + (on ? "1" : "0"));
         }
 
+        // ---------- Schließen: erst die Seite speichern lassen ----------
+        private bool closing;
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            // Beim Herunterfahren nicht aufhalten; antwortet die Seite nicht, nach 2 Sekunden trotzdem schließen
+            if (!closing && e.CloseReason == CloseReason.UserClosing && wv.CoreWebView2 != null)
+            {
+                closing = true;
+                e.Cancel = true;
+                Post("flush");
+                var t = new Timer { Interval = 2000 };
+                t.Tick += (s, a) => { t.Dispose(); if (!IsDisposed) Close(); };
+                t.Start();
+            }
+            base.OnFormClosing(e);
+        }
+
         private const int WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -200,11 +218,13 @@ namespace NexusSpace
 
                 c.WebMessageReceived += OnMessage;
                 // Nur für die eigene Seite: Kamera („Foto aufnehmen“) und Zwischenablage lesen („Einfügen“ im Menü).
+                // Mehrere Downloads: sonst klappt pro Start nur ein Export (jeder fragt trotzdem nach dem Speicherort).
                 // Mikrofon, alle anderen Rechte und fremde Seiten bleiben gesperrt.
                 c.PermissionRequested += (s, e) =>
                 {
                     bool ok = Ours(e.Uri) && (e.PermissionKind == CoreWebView2PermissionKind.Camera ||
-                                              e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead);
+                                              e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead ||
+                                              e.PermissionKind == CoreWebView2PermissionKind.MultipleAutomaticDownloads);
                     e.State = ok ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
                 };
                 c.NavigationStarting += (s, e) => { if (!Ours(e.Uri) && !Local(e.Uri)) { e.Cancel = true; External(e.Uri); } };
@@ -212,6 +232,8 @@ namespace NexusSpace
                 c.NewWindowRequested += (s, e) => { e.Handled = true; External(e.Uri); };
                 c.WindowCloseRequested += (s, e) => Close();
                 c.DownloadStarting += OnDownload;
+                // Frühere Versionen haben die Ablehnung im Profil gespeichert: überschreiben
+                try { await c.Profile.SetPermissionStateAsync(CoreWebView2PermissionKind.MultipleAutomaticDownloads, Origin, CoreWebView2PermissionState.Allow); } catch { }
                 c.Navigate(Origin + (Lang.De ? "NexusSpace.de.html" : "NexusSpace.html"));
             }
             catch (Exception ex)
@@ -245,7 +267,7 @@ namespace NexusSpace
             string arg = i >= 0 ? msg.Substring(i + 1) : string.Empty;
             switch (cmd)
             {
-                case "quit": Close(); break;
+                case "quit": closing = true; Close(); break;
                 case "min": WindowState = FormWindowState.Minimized; break;
                 case "full": SetFull(arg == "1"); break;
                 case "isfull": Post("full\n" + (FormBorderStyle == FormBorderStyle.None ? "1" : "0")); break;
@@ -506,11 +528,14 @@ namespace NexusSpace
             try
             {
                 Directory.CreateDirectory(exportDir);
+                string ext = Path.GetExtension(e.ResultFilePath).TrimStart('.');
                 using (var dlg = new SaveFileDialog
                 {
                     Title = Lang.T("NexusSpace – Save", "NexusSpace – Speichern"),
                     FileName = Path.GetFileName(e.ResultFilePath),
-                    InitialDirectory = exportDir
+                    InitialDirectory = exportDir,
+                    DefaultExt = ext,
+                    Filter = (ext.Length > 0 ? ext.ToUpperInvariant() + " (*." + ext + ")|*." + ext + "|" : "") + Lang.T("All files (*.*)|*.*", "Alle Dateien (*.*)|*.*")
                 })
                 {
                     if (dlg.ShowDialog(this) == DialogResult.OK) { e.ResultFilePath = dlg.FileName; e.Handled = true; }

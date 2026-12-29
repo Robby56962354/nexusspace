@@ -21,7 +21,7 @@ Ausnahmen, bei denen doch Daten übers Netz gehen:
 
 - **Kamera:** wird nur benutzt, wenn du „Foto aufnehmen“ öffnest. Das Bild bleibt auf deinem Gerät; beim Schließen des Fensters geht die Kamera aus. Das Mikrofon fragt die App nie an.
 - **Zwischenablage:** wird nur beim Einfügen gelesen (Strg+V oder „Einfügen“ im Menü) und beim Kopieren beschrieben.
-- Im **Windows-Programm** sind Kamera und Lesen der Zwischenablage für die eigene Seite von NexusSpace ohne weitere Nachfrage erlaubt. Alle anderen Berechtigungen, auch das Mikrofon, und alle fremden Seiten sind gesperrt. In der Linux- und Web-Version fragt der Browser um Erlaubnis.
+- Im **Windows-Programm** sind Kamera und Lesen der Zwischenablage für die eigene Seite von NexusSpace ohne weitere Nachfrage erlaubt, ebenso mehrere Exporte (jeder fragt nach dem Speicherort). Alle anderen Berechtigungen, auch das Mikrofon, und alle fremden Seiten sind gesperrt. In der Linux- und Web-Version fragt der Browser um Erlaubnis.
 
 ## Wo deine Daten liegen
 

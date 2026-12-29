@@ -21,7 +21,7 @@ Cases where data does travel over the network:
 
 - **Camera:** used only when you open “Take photo”. The picture stays on your device; the camera is switched off when you close the window. The app never asks for the microphone.
 - **Clipboard:** read only when you paste (Ctrl+V or “Paste” in the menu), written when you copy.
-- In the **Windows app**, camera and reading the clipboard are allowed for NexusSpace's own page without another question. All other permissions, including the microphone, and all other pages are blocked. In the Linux and web versions your browser asks for permission.
+- In the **Windows app**, camera and reading the clipboard are allowed for NexusSpace's own page without another question, and so is saving several exports (each one asks where to save). All other permissions, including the microphone, and all other pages are blocked. In the Linux and web versions your browser asks for permission.
 
 ## Where your data is stored
 

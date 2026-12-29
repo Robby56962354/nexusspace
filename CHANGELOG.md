@@ -15,6 +15,9 @@
 - **Fixed:** text typed into a note right after undo was lost on the next start. Lines sat next to the note after undo. Ctrl+Z stopped working on the board after closing a folder.
 - **Kept from the last 1.6.8 update:** damaged copies and saved originals in the browser storage are encrypted too and offered for deletion. The “Storage full” warning stays until you click it. An extra `nxenc` field no longer locks the app. Windows: a file only counts as moved if it exists in the current location, and Windows asks before deleting the old desktop copy for good.
 - **Licenses and privacy:** full notices for every part of the AppImage runtime, privacy texts now cover “Report a problem”, camera and clipboard, and `install.sh` installs them next to the app.
+- **Windows:** several exports per start work again (only the first one did), the save dialog shows the file type, and closing the window saves first.
+- **Text is saved while you write**, at the latest every 4 seconds, not only when you leave the note.
+- Ctrl+comma opens the settings in front of an open folder. The storage buttons in the settings are no longer cut off.
 - **Tiles per category:** the button at the top right of a category puts its notes side by side without gaps, like windows in Hyprland. Off by default; switching it off brings the old positions back. While it is off nothing is arranged for you: notes stay exactly where you drop them, even across the edge or on top of each other. Drag the gap between two columns to change the split, double-click it to make them equal; headings divide sections.
 - **Resize at every corner** of notes and categories; size and position are in the right-click menu, too.
 - **Lines meet the middle of a side**, exactly where the connection dots sit. Of the 16 pairs of side midpoints the shortest one wins, recalculated whenever something moves. Lines between items of the same category are not drawn; they return when one of them is moved out.

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-HVoi+7+qS23/OrpHcrTqvqOkpF5nTdycbdlaGvowjvM=' 'sha256-sJQp3no/KAxQ7IFZF9yhW21UELAAKfxYgRJZSTLXcZs=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-KBzYcJ9fNj1RYgdTm+xFatmK9tq3pse+gSA3obEdAcs=' 'sha256-sJQp3no/KAxQ7IFZF9yhW21UELAAKfxYgRJZSTLXcZs=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -266,6 +266,8 @@ body.nomotion :is(.ui,.note,.card,#menu,#ctx,#toast,.btn,.ib){animation:none!imp
 #set h3{font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
 #set .row{display:flex;align-items:center;gap:10px;padding:6px 0;justify-content:space-between}
 #set .row small{color:var(--muted);flex:1}
+#set .row.fsrow{flex-wrap:wrap;justify-content:flex-start}#set .row.fsrow small{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
+body.dedopen #set{z-index:60}
 #set input[type=checkbox]{width:18px;height:18px;accent-color:#d8d8e0}
 #set .btns{display:flex;flex-wrap:wrap;gap:8px}
 .bk{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -1631,7 +1633,7 @@ html,body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highli
   <div class="row"><small>Tipp: Ollama von ollama.com installieren, dann im Terminal <b>ollama pull llama3.2:3b</b> (klein &amp; schnell).</small><button class="btn" id="oTest">Verbindung prüfen</button></div>
   <pre id="oDiag" hidden></pre>
   <h3>Speichern &amp; Backup</h3>
-  <div class="row"><small id="sFsInfo"></small><button class="btn" id="sFsMove" hidden>Speicherort ändern …</button><button class="btn" id="sFsPick">Ordner wählen</button><button class="btn" id="sFsLoad">Laden</button></div>
+  <div class="row fsrow"><small id="sFsInfo"></small><button class="btn" id="sFsMove" hidden>Speicherort ändern …</button><button class="btn" id="sFsPick">Ordner wählen</button><button class="btn" id="sFsLoad">Laden</button></div>
   <div class="row"><small>Automatische Backups (die letzten 12) liegen im Programm. Mit Ordner zusätzlich als Datei.</small><button class="btn" id="sBackupNow">Backup jetzt</button></div>
   <div id="blist"></div>
   <h3>Verschlüsselung</h3>
@@ -2127,7 +2129,11 @@ function restore(s){
   if(ch) render();
   save();
 }
-addEventListener('pagehide',save);
+/* Beim Schreiben laufend sichern: spätestens alle 4 Sekunden, ohne eigenen Rückgängig-Schritt */
+let liveT=0, liveAt=0, liveFn=null;
+function liveSave(fn){ liveFn=fn; clearTimeout(liveT); if(!liveAt) liveAt=Date.now(); liveT=setTimeout(liveNow,Math.max(0,Math.min(900,liveAt+4000-Date.now()))); }
+function liveNow(){ clearTimeout(liveT); const f=liveFn; liveFn=null; liveAt=0; if(f){ f(); save(); } }
+addEventListener('pagehide',()=>{ const f=liveFn; liveFn=null; if(f) f(); save(); });
 const undo=()=>{if(hi>0){hi--;restore(hist[hi]);}};
 const redo=()=>{if(hi<hist.length-1){hi++;restore(hist[hi]);}};
 
@@ -2359,8 +2365,9 @@ function mkNote(it){
     }
   });
   t.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));});
+  t.addEventListener('input',()=>{ if(t.isContentEditable) liveSave(()=>{ if(!t.isContentEditable||S.items.indexOf(it)<0) return; it.html=sanitize(t.innerHTML); it.text=t.innerText.replace(/\s+$/,''); }); });
   t.addEventListener('blur',()=>{
-    el.classList.remove('editing'); t.contentEditable='false'; t._h=null;
+    liveFn=null; el.classList.remove('editing'); t.contentEditable='false'; t._h=null;
     fmt.hidden=true; fmtEl=null; clearTypos(); aiPrev.hidden=true;
     const txt=t.innerText.replace(/\s+$/,''), nh=sanitize(t.innerHTML);
     const changed=(nh+'|'+txt)!==t._orig;
@@ -2372,7 +2379,7 @@ function mkNote(it){
     } else {fresh.delete(it.id); const fr=frameOf(it); if(fr) layoutFrame(fr); if(changed) commit(); else render();}
   });
   const m=el._m=el.querySelector('.memo');
-  m.addEventListener('input',()=>{it.memo=m.innerText;});
+  m.addEventListener('input',()=>{it.memo=m.innerText; liveSave(()=>{});});
   m.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));});
   m.addEventListener('blur',()=>{
     el.classList.remove('editing'); m.contentEditable='false';
@@ -2389,7 +2396,7 @@ function mkFrame(it){
   const tl=el.querySelector('.ftile'); for(const t of ['pointerdown','pointerup','dblclick']) tl.addEventListener(t,e=>{ if(t!=='pointerdown'||e.button===0) e.stopPropagation(); });
   tl.addEventListener('click',e=>{ e.stopPropagation(); const f=item(el.dataset.id); if(f) nxTile.flip(f); });
   const inp=el._n=el.querySelector('.fname');
-  inp.addEventListener('input',()=>{it.text=inp.value;});
+  inp.addEventListener('input',()=>{it.text=inp.value; liveSave(()=>{});});
   inp.addEventListener('blur',()=>{
     inp.readOnly=true; if(!inp.value.trim()){inp.value=it.text='Kategorie';}
     commit();
@@ -3491,6 +3498,7 @@ if(NATIVE){
   NATIVE.addEventListener('message',e=>{
     if(typeof e.data!=='string') return;
     if(e.data.startsWith('http\n')){httpReply(e.data);return;}
+    if(e.data==='flush'){quitApp();return;}   // Fenster wird geschlossen: erst speichern
     if(e.data.startsWith('toast\n')){toast(e.data.slice(6));return;}
     if(e.data.startsWith('saveerr\n')){saveErr(new Error(e.data.slice(8)));return;}
     if(e.data.startsWith('windata\n')){window.NEXUS_WIN=Object.assign(window.NEXUS_WIN||{},{data:e.data.slice(8)});if(!$('#set').hidden)renderSettings();return;}
@@ -3514,7 +3522,7 @@ function applyFx(){ const c=document.body.classList; c.toggle('nobeam',SET.beam=
 const saveSet=()=>{try{localStorage.setItem('nexus-settings',JSON.stringify(SET))}catch(e){} save();};
 const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}`;};
 function download(name,blob){
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),120000);
 }
 async function exportJSON(){
   const d=doc(), ids=new Set(), att={}; let tot=0;
@@ -3767,7 +3775,7 @@ function exportMD(){
 
 /* Beenden & Vollbild */
 function quitApp(){
-  if(NATIVE){(async()=>{try{if(!NXLOCK)NATIVE.postMessage('save\n'+await NXC.seal(JSON.stringify(doc())));}catch(e){} NATIVE.postMessage('quit');})();return;}
+  if(NATIVE){(async()=>{try{ const a=document.activeElement; if(a&&a!==document.body) a.blur(); if(!ded.hidden) syncDoc(); if(!NXLOCK) save(); clearTimeout(nT); }catch(e){} try{if(!NXLOCK)NATIVE.postMessage('save\n'+await NXC.seal(JSON.stringify(doc())));}catch(e){} NATIVE.postMessage('quit');})();return;}
   save(); if(document.fullscreenElement) document.exitFullscreen?.();
   window.close();
   setTimeout(()=>toast('Fenster bitte mit Alt+F4 schließen'),500);
