@@ -170,9 +170,19 @@ def open_link(url):
         subprocess.Popen(['xdg-open', url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
-def safe_name(s):
-    s = re.sub(r'[\\/\x00-\x1f]', '_', s).strip().strip('.') or 'datei'
-    return s[:150]
+def clean_name(s):
+    return re.sub(r'[\\/\x00-\x1f]', '_', s).strip().strip('.') or 'datei'
+
+
+def safe_name(s, budget=255):
+    """Höchstens 150 Zeichen und `budget` Bytes (das Dateisystem zählt UTF-8-Bytes); die Endung bleibt."""
+    s = clean_name(s)
+    if len(s) <= 150 and len(s.encode('utf-8', 'replace')) <= budget:
+        return s
+    m = re.search(r'\.[A-Za-z0-9]{1,15}$', s)
+    ext = m.group() if m else ''
+    stem = s[:len(s) - len(ext)][:150 - len(ext)]
+    return stem.encode('utf-8', 'replace')[:budget - len(ext)].decode('utf-8', 'ignore') + ext
 
 
 def write_atomic(path, data):
@@ -297,7 +307,15 @@ ALLOWED = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.heic', '.heif', '
 
 
 def att_path(aid, name):
-    return os.path.join(ANHAENGE, safe_name(aid) + '_' + safe_name(name))
+    aid = safe_name(aid, 100)
+    return os.path.join(ANHAENGE, aid + '_' + safe_name(name, 254 - len(aid.encode('utf-8', 'replace'))))
+
+
+def find_att(aid, name):
+    """Pfad eines gespeicherten Anhangs. Bis 1.7.0 wurden Namen nach 150 Zeichen abgeschnitten, auch in der Endung."""
+    path = att_path(aid, name)
+    old = os.path.join(ANHAENGE, clean_name(aid)[:150] + '_' + clean_name(name)[:150])
+    return old if not os.path.lexists(path) and os.path.lexists(old) else path
 
 
 def handle(msg):
@@ -326,7 +344,7 @@ def handle(msg):
                 f.write(base64.b64decode(p[2]))
     elif cmd == 'openatt':
         p = rest.split('\n', 1)
-        stored = att_path(*p) if len(p) == 2 else ''
+        stored = find_att(*p) if len(p) == 2 else ''
         if stored and os.path.isfile(stored) and not os.path.islink(stored):
             # Endung am tatsächlich gespeicherten Pfad prüfen, nur erlaubte Typen direkt öffnen
             if os.path.splitext(stored)[1].lower() in ALLOWED:
@@ -340,7 +358,7 @@ def handle(msg):
         p = rest.split('\n', 1)
         if len(p) == 2:
             try:
-                os.remove(att_path(*p))
+                os.remove(find_att(*p))
             except OSError:
                 pass
     elif cmd == 'lang':

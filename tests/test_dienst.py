@@ -170,6 +170,36 @@ class Anhaenge(DienstTest):
         self.d.bridge('delatt\n..\n../bleibt.txt')
         self.assertTrue(os.path.exists(ziel))
 
+    def test_lange_namen(self):
+        """Fehler 5: das Dateisystem zählt Bytes, nicht Zeichen; die Endung muss bleiben."""
+        for aid, name in (('lang', 'a' * 300 + '.pdf'), ('umlaut', 'ü' * 140 + '.docx'), ('emoji', '😀' * 100 + '.png'),
+                          ('i' * 64, 'ß' * 200 + '.txt'), ('tar', 'ö' * 200 + '.tar.gz'), ('ohne', 'é' * 200)):
+            with self.subTest(aid=aid):
+                self.ablegen(aid, name, name.encode())
+                da = [n for n in self.liste() if n.startswith(aid + '_')]
+                self.assertEqual(len(da), 1, 'gespeichert')
+                self.assertLessEqual(len(os.fsencode(da[0])), 255)
+                self.assertEqual(os.path.splitext(da[0])[1], os.path.splitext(name)[1])
+                with open(os.path.join(self.d.anhaenge, da[0]), 'rb') as f:
+                    self.assertEqual(f.read(), name.encode())
+                self.d.bridge(f'delatt\n{aid}\n{name}')
+                self.assertEqual([n for n in self.liste() if n.startswith(aid + '_')], [], 'wieder gefunden und gelöscht')
+
+    def test_kurze_namen_bleiben_gleich(self):
+        for name in ('Rechnung.pdf', 'a' * 146 + '.pdf', 'Übersicht März.xlsx', 'ohne endung', 'ü' * 120 + '.txt'):
+            self.ablegen('k', name)
+            self.assertIn('k_' + name, self.liste())
+
+    def test_schon_gespeicherte_werden_gefunden(self):
+        """Früher wurde nach 150 Zeichen abgeschnitten, auch mitten in der Endung."""
+        name = 'b' * 148 + '.pdf'
+        os.makedirs(self.d.anhaenge, exist_ok=True)
+        alt = os.path.join(self.d.anhaenge, 'alt1_' + name[:150])
+        with open(alt, 'wb') as f:
+            f.write(b'alt')
+        self.d.bridge(f'delatt\nalt1\n{name}')
+        self.assertFalse(os.path.exists(alt))
+
 
 class Ollama(DienstTest):
     """Notizen dürfen nur an Ollama auf diesem Rechner gehen."""

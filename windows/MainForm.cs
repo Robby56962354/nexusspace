@@ -353,7 +353,26 @@ namespace NexusSpace
         }
 
         // ---------- Anhänge ----------
-        private string AttPath(string id, string name)
+        /// <summary>Name auf 150 Zeichen kürzen, die Endung bleibt; Zeichen aus zwei Teilen (Emoji) werden nicht zerschnitten.</summary>
+        private static string ShortName(string n)
+        {
+            if (n.Length <= 150) return n;
+            string ext = System.Text.RegularExpressions.Regex.Match(n, @"\.[A-Za-z0-9]{1,15}\z").Value;
+            int len = 150 - ext.Length;
+            if (char.IsHighSurrogate(n[len - 1])) len--;
+            return n.Substring(0, len) + ext;
+        }
+
+        /// <summary>Pfad eines gespeicherten Anhangs. Bis 1.7.0 wurden Namen nach 150 Zeichen abgeschnitten, auch in der Endung.</summary>
+        private string FindAtt(string id, string name)
+        {
+            string path = AttPath(id, name);
+            if (path == null || File.Exists(path)) return path;
+            string old = AttPath(id, name, true);
+            return old != null && File.Exists(old) ? old : path;
+        }
+
+        private string AttPath(string id, string name, bool old = false)
         {
             // gleiche Regel wie die Prüfung in der App: [A-Za-z0-9_-]{1,64}
             if (string.IsNullOrEmpty(id) || id.Length > 64 || !id.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return null;
@@ -361,7 +380,7 @@ namespace NexusSpace
             foreach (char bad in Path.GetInvalidFileNameChars()) n = n.Replace(bad, '_');
             n = n.Trim().Trim('.');
             if (n.Length == 0) n = "datei";
-            if (n.Length > 150) n = n.Substring(0, 150);
+            n = old && n.Length > 150 ? n.Substring(0, 150) : ShortName(n);
             string full = Path.GetFullPath(Path.Combine(attDir, id + "_" + n));
             return full.StartsWith(Path.GetFullPath(attDir), StringComparison.OrdinalIgnoreCase) ? full : null;
         }
@@ -384,7 +403,7 @@ namespace NexusSpace
             try
             {
                 string[] p = arg.Split(new[] { '\n' }, 2);
-                string path = p.Length == 2 ? AttPath(p[0], p[1]) : null;
+                string path = p.Length == 2 ? FindAtt(p[0], p[1]) : null;
                 if (path == null || !File.Exists(path)) return;
                 // Endung am tatsächlich gespeicherten Pfad prüfen
                 if (Allowed.Contains(Path.GetExtension(path)))
@@ -400,7 +419,7 @@ namespace NexusSpace
             try
             {
                 string[] p = arg.Split(new[] { '\n' }, 2);
-                string path = p.Length == 2 ? AttPath(p[0], p[1]) : null;
+                string path = p.Length == 2 ? FindAtt(p[0], p[1]) : null;
                 if (path != null && File.Exists(path)) File.Delete(path);
             }
             catch { }
