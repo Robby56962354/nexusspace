@@ -272,7 +272,8 @@ namespace NexusSpace
                 case "full": SetFull(arg == "1"); break;
                 case "isfull": Post("full\n" + (FormBorderStyle == FormBorderStyle.None ? "1" : "0")); break;
                 case "save": Save(arg); break;
-                case "load": Post("load\n" + ReadData()); break;
+                case "load": Post(LoadMessage()); break;
+                case "keep": Post(KeepCopy(arg)); break;
                 case "http": _ = HttpAsync(arg); break;
                 case "att": SaveAtt(arg); break;
                 case "openatt": OpenAtt(arg); break;
@@ -307,7 +308,7 @@ namespace NexusSpace
                 SetRoot(target);
                 Post("windata\n" + root);
                 if (copy) Post("toast\n" + Lang.T("Storage location changed. The old folder stays until you delete it yourself.", "Speicherort geändert. Der alte Ordner bleibt erhalten, bis du ihn selbst löschst."));
-                else { Post("toast\n" + Lang.T("Storage location changed.", "Speicherort geändert.")); Post("load\n" + ReadData()); }
+                else { Post("toast\n" + Lang.T("Storage location changed.", "Speicherort geändert.")); Post(LoadMessage()); }
             }
             catch (Exception ex)
             {
@@ -409,10 +410,54 @@ namespace NexusSpace
         private string DataFile => Path.Combine(dataDir, "nexusspace.json");
         private string BackupDir => Path.Combine(dataDir, "Backups");
 
-        private string ReadData()
+        /// <summary>Antwort auf „load“. Die App unterscheidet: Datei fehlt (load, leer), Lesefehler (loaderr), kein Text (loadbad).</summary>
+        private string LoadMessage()
         {
-            try { return File.Exists(DataFile) ? File.ReadAllText(DataFile, Encoding.UTF8) : string.Empty; }
-            catch { return string.Empty; }
+            byte[] raw;
+            try { raw = File.ReadAllBytes(DataFile); }
+            catch (FileNotFoundException) { return "load\n"; }
+            catch (DirectoryNotFoundException) { return "load\n"; }
+            catch (Exception ex) { return "loaderr\n" + ex.Message; }
+            try
+            {
+                // streng: ungültige Zeichen nicht still ersetzen
+                using (var r = new StreamReader(new MemoryStream(raw), new UTF8Encoding(false, true), true))
+                {
+                    string text = r.ReadToEnd();
+                    return string.IsNullOrWhiteSpace(text) ? "loadbad\n" : "load\n" + text;   // leere Datei: es gab schon Notizen
+                }
+            }
+            catch (DecoderFallbackException) { return "loadbad\n"; }
+        }
+
+        /// <summary>Die Notizdatei unverändert neben das Original kopieren, bevor die App sie ersetzt.</summary>
+        private string KeepCopy(string kind)
+        {
+            if (kind != "beschaedigt") return "keeperr\n";
+            string path = null;
+            bool created = false;
+            try
+            {
+                byte[] raw = File.ReadAllBytes(DataFile);
+                string prefix = "nexusspace-" + kind + "-";
+                foreach (string old in Directory.GetFiles(dataDir, prefix + "*.json"))
+                    if (File.ReadAllBytes(old).SequenceEqual(raw)) return "kept\n" + Path.GetFileName(old);   // schon gesichert
+                string name = prefix + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+                path = Path.Combine(dataDir, name + ".json");
+                for (int n = 2; File.Exists(path); n++) path = Path.Combine(dataDir, name + "_" + n + ".json");
+                using (var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+                {
+                    created = true;
+                    f.Write(raw, 0, raw.Length);
+                    f.Flush(true);
+                }
+                return "kept\n" + Path.GetFileName(path);
+            }
+            catch (Exception ex)
+            {
+                if (created) try { File.Delete(path); } catch { }   // keine halbe Kopie liegen lassen
+                return "keeperr\n" + ex.Message;
+            }
         }
 
         private void Save(string json)

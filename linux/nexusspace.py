@@ -201,6 +201,50 @@ def do_save(js):
                     pass
 
 
+def load_data():
+    """Antwort auf "load". Die App unterscheidet: Datei fehlt (load, leer), Lesefehler (loaderr), kein Text (loadbad)."""
+    try:
+        with open(DATAFILE, 'rb') as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return 'load\n'
+    except OSError as e:
+        return 'loaderr\n' + (e.strerror or str(e))
+    try:
+        text = raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return 'loadbad\n'
+    return 'load\n' + text if text.strip() else 'loadbad\n'   # leere Datei: es gab schon Notizen
+
+
+def keep_copy(kind):
+    """Die Notizdatei unverändert neben das Original kopieren, bevor die App sie ersetzt."""
+    with _save_lock:
+        with open(DATAFILE, 'rb') as f:
+            raw = f.read()
+        base = os.path.join(DATEN, 'nexusspace-' + kind + '-')
+        for old in glob.glob(glob.escape(base) + '*.json'):
+            with open(old, 'rb') as f:
+                if f.read() == raw:
+                    return os.path.basename(old)     # schon gesichert
+        path, n = base + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S'), 1
+        while os.path.exists(path + (f'_{n}' if n > 1 else '') + '.json'):
+            n += 1
+        path += (f'_{n}' if n > 1 else '') + '.json'
+        try:
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as f:
+                f.write(raw)
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError:
+            try:
+                os.remove(path)     # keine halbe Kopie liegen lassen
+            except OSError:
+                pass
+            raise
+        return os.path.basename(path)
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kw):
         return None  # Weiterleitungen nicht folgen
@@ -260,11 +304,14 @@ def handle(msg):
         except OSError as e:
             return 'saveerr\n' + (e.strerror or str(e))
     elif cmd == 'load':
+        return load_data()
+    elif cmd == 'keep':
+        if rest != 'beschaedigt':
+            return 'keeperr\n'
         try:
-            with open(DATAFILE, encoding='utf-8') as f:
-                return 'load\n' + f.read()
-        except OSError:
-            return 'load\n'
+            return 'kept\n' + keep_copy(rest)
+        except OSError as e:
+            return 'keeperr\n' + (e.strerror or str(e))
     elif cmd == 'http':
         return do_http(msg.split('\n', 4))
     elif cmd == 'att':
@@ -317,19 +364,20 @@ def page(want):
         html = f.read()
     nonce = secrets.token_urlsafe(18)  # CSP: nur dieses Zusatzskript darf zusätzlich laufen
     shim = ('<script nonce="' + nonce + '">/* NexusSpace Linux-Brücke */(function(){var T=%s,L=[],pend=false;'
-            'function emit(d){if(d.indexOf("load\\n")===0&&d.length>5)window.__nxLoaded=true;L.forEach(function(f){try{f({data:d})}catch(e){}})}'
+            'function emit(d){L.forEach(function(f){try{f({data:d})}catch(e){}})}'
             'function full(on){try{if(on&&!document.fullscreenElement)return document.documentElement.requestFullscreen();'
             'if(!on&&document.fullscreenElement)return document.exitFullscreen()}catch(e){}return Promise.resolve()}'
             'function later(){if(pend)return;pend=true;var go=function(){removeEventListener("pointerdown",go,true);removeEventListener("keydown",go,true);full(true)};'
             'addEventListener("pointerdown",go,true);addEventListener("keydown",go,true)}'
             'window.chrome=window.chrome||{};window.chrome.webview={postMessage:function(m){var i=m.indexOf("\\n"),c=i<0?m:m.slice(0,i);'
             'if(c==="full"){var on=m.slice(5)==="1";var p=full(on);if(on&&p&&p.catch)p.catch(later);return}'
-            'if(c==="save")window.__nxLoaded=true;var o={method:"POST",headers:{"X-Nexus":T},body:m};if(m.length<60000)o.keepalive=true;'
-            'fetch("/bridge",o).then(function(r){return r.text()}).then(function(t){if(t)emit(t);if(c==="quit")window.close()})'
-            '.catch(function(){if(c==="http"){var p=m.split("\\n");emit("http\\n"+p[1]+"\\n0\\nNexusSpace service not reachable")}})},'
+            'var o={method:"POST",headers:{"X-Nexus":T},body:m};if(m.length<60000)o.keepalive=true;'
+            'fetch("/bridge",o).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){if(t)emit(t);if(c==="quit")window.close()})'
+            '.catch(function(){if(c==="http"){var p=m.split("\\n");emit("http\\n"+p[1]+"\\n0\\nNexusSpace service not reachable")}'
+            'else if({save:1,load:1,keep:1}[c])emit((c==="keep"?"keeperr":c+"err")+"\\nNexusSpace service not reachable")})},'
             'addEventListener:function(t,f){if(t==="message")L.push(f)},removeEventListener:function(){}};'
             'window.NEXUS_LINUX={data:%s,skin:%s,hyprland:%s};'
-            'addEventListener("pagehide",function(){var ok=window.__nxLoaded;try{ok=ok||loaded}catch(e){}if(!ok)return;var s=window.nxSnap?window.nxSnap():JSON.stringify(doc());if(!s)return;try{navigator.sendBeacon("/bridge?t="+T,new Blob(["save\\n"+s]))}catch(e){}});'
+            'addEventListener("pagehide",function(){var s=window.nxSnap&&window.nxSnap();if(!s)return;try{navigator.sendBeacon("/bridge?t="+T,new Blob(["save\\n"+s]))}catch(e){}});'
             'setInterval(function(){fetch("/alive?t="+T).catch(function(){})},20000);'
             '})();</script>') % (json.dumps(TOKEN), json.dumps(DATA), json.dumps(SKIN), json.dumps(HYPR))
     html = html.replace("script-src 'self'", f"script-src 'self' 'nonce-{nonce}'", 1)

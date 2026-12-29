@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-R1YWj5HC9Plk7UKsSdagzvScvKkkcwt/bd9Q+05OS3M=' 'sha256-sJQp3no/KAxQ7IFZF9yhW21UELAAKfxYgRJZSTLXcZs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-vP+DRWEhiGSyq60PCmyU2Ag/5KUr7my/I0SqeH1G3k0=' 'sha256-mVxmgD0yPd7TtHc9Rl9JQyaLpvel/cbjhFwYMlx3ZN0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -1857,11 +1857,16 @@ const NXC=(()=>{
     return JSON.stringify({nxenc:1,app:'NexusSpace',alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:ITER,salt,iv:b64(iv),ct:b64(ct)});
   }
   const dec=async(env,k)=>td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(env.iv)},k,ub(env.ct)));
-  async function open1(s){
-    if(!isEnv(s)) return s;
+  /* Hülle prüfen; wirft einen Fehler, wenn damit kein Passwort passen kann */
+  function envOf(s){
     const env=JSON.parse(s);
     if(!(env&&env.salt&&env.iv&&env.ct)) throw new Error('Keine gültigen verschlüsselten Daten');   // ohne diese Felder passt kein Passwort
-    if(!can()) throw new Error('Verschlüsselte Daten – hier nicht lesbar (nur über https oder localhost)');
+    return env;
+  }
+  async function open1(s){
+    if(!isEnv(s)) return s;
+    const env=envOf(s);
+    if(!can()) throw Object.assign(new Error('Verschlüsselte Daten – hier nicht lesbar (nur über https oder localhost)'),{nocrypt:true});
     const k0=keys.get(env.salt); if(k0) try{return await dec(env,k0);}catch(e){}
     NXLOCK=true; let msg='';
     for(;;){
@@ -1874,6 +1879,7 @@ const NXC=(()=>{
     }
   }
   const open=s=>{const p=chain.then(()=>open1(s)); chain=p.catch(()=>{}); return p;};
+  const idle=()=>chain;   // wartet, bis eine laufende Passwort-Abfrage erledigt ist
   function flag(on){try{on?localStorage.setItem('nx-enc','1'):localStorage.removeItem('nx-enc');}catch(e){}}
   async function enable(pass){
     salt=b64(crypto.getRandomValues(new Uint8Array(16)));
@@ -1921,9 +1927,9 @@ const NXC=(()=>{
     const r=done; done=null; r&&r(a);
   };
   q('.c').onclick=()=>{hide(); const r=done; done=null; r&&r(null);};
-  return {seal,open,isEnv,enable,disable,hash,on:()=>!!key,askNew:()=>ask('set'),cached:'',seq:0};
+  return {seal,open,idle,envOf,isEnv,enable,disable,hash,on:()=>!!key,askNew:()=>ask('set'),cached:'',seq:0};
 })();
-window.nxSnap=()=>NXLOCK?null:(NXC.on()?(NXC.cached||null):JSON.stringify(doc()));
+window.nxSnap=()=>NXLOCK||!natOk?null:(NXC.on()?(NXC.cached||null):JSON.stringify(doc()));
 
 /* ---------- Prüfung aller geladenen Daten (Start, Import, .nx, Backups, Ordner) ----------
    Nur bekannte Felder mit gültigen Werten werden übernommen: IDs [A-Za-z0-9_-], Farben #hex,
@@ -3468,7 +3474,52 @@ setInterval(()=>{if(!document.hidden)renderScene();},60000);
 let nT=0, nForce=false, nFull=SET.fullscreen;
 function nativeSave(){
   if(!NATIVE||NXLOCK) return;
-  clearTimeout(nT); nT=setTimeout(async()=>{if(NXLOCK)return; NATIVE.postMessage('save\n'+await NXC.seal(JSON.stringify(doc())));},700);
+  clearTimeout(nT); nT=setTimeout(natSend,700);
+}
+/* Notizdatei: geschrieben wird erst, wenn die vorhandene Datei gelesen, geprüft und bei Schäden gesichert ist. */
+let natOk=false, natWhy='', natKeep=null;
+async function natSend(){
+  if(!NATIVE||NXLOCK) return;
+  if(!natOk){ if(natWhy) fileBar(natWhy); return; }
+  const j=await NXC.seal(JSON.stringify(doc()));
+  if(natOk&&!NXLOCK) NATIVE.postMessage('save\n'+j);
+}
+/* Meldung zur Notizdatei: bleibt stehen, bis man sie schließt */
+function fileBar(msg){
+  let w=document.getElementById('nxFile');
+  if(!w){ w=document.createElement('div'); w.id='nxFile'; w.setAttribute('role','alert');
+    w.style.cssText='position:fixed;z-index:260;left:50%;top:70px;transform:translateX(-50%);width:max-content;max-width:min(620px,92vw);box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #ef4444;background:#2a0d0f;color:#fff;font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:10px;box-shadow:0 14px 44px #000a';
+    document.body.append(w); }
+  w.textContent='';
+  const t=document.createElement('div'); t.textContent=msg; t.style.cssText='white-space:pre-line;overflow-wrap:anywhere'; w.append(t);
+  const r=document.createElement('div'); r.style.cssText='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap'; w.append(r);
+  const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent='Schließen'; b.onclick=()=>w.remove(); r.append(b);
+}
+const NOFILE='\nBis das gelöst ist, wird nichts in die Datei geschrieben. Deine Änderungen liegen solange nur im Browser-Speicher dieses Fensters.';
+const keepFile=kind=>new Promise(res=>{natKeep=res; NATIVE.postMessage('keep\n'+kind);});   // Kopie der Datei im Datenordner, {name} oder {err}
+function fileUnreadable(why){ natOk=false; natWhy='Deine Notizdatei konnte nicht gelesen werden.'+(why?' ('+why+')':'')+NOFILE; fileBar(natWhy); }
+async function fileBroken(why){
+  natOk=false; const r=await keepFile('beschaedigt');
+  if(!r.name){ natWhy='Deine Notizdatei ist beschädigt und konnte nicht gesichert werden.'+(r.err?' ('+r.err+')':'')+NOFILE; fileBar(natWhy); return; }
+  natOk=true; natWhy='';
+  fileBar('Deine Notizdatei war beschädigt'+(why?' ('+why+')':'')+'.\nDas unveränderte Original liegt im Datenordner als „'+r.name+'“. Ältere Stände findest du im Ordner „Backups“ und in Einstellungen → Daten.'
+    +(loaded?'\nDu arbeitest jetzt mit dem Stand aus diesem Fenster weiter.':''));
+  if(loaded) save();
+}
+async function fileIn(j,force){
+  await NXC.idle();                                  // erst den Stand im Browser entsperren
+  if(!j){ if(force) toast('Keine Sicherungsdatei gefunden'); natOk=true; natWhy=''; if(loaded) save(); return; }
+  let text=null;
+  try{
+    if(loaded&&!force&&NXC.isEnv(j)) NXC.envOf(j);   // Browser-Stand gilt: ohne zweite Passwort-Frage nur die Hülle prüfen
+    else{ text=await NXC.open(j); NXV.doc(JSON.parse(text)); }
+  }catch(e){ if(e&&e.nocrypt) return fileUnreadable(e.message); return fileBroken(e instanceof SyntaxError?'':e&&e.message); }
+  if(!loaded||force){
+    if(NXRAW&&!loaded) try{localStorage.setItem(KEY+'-unlesbar',NXRAW);}catch(e){}
+    if(S.pages.some(p=>(p.items||[]).length)) await backupNow(true);   // was vor dem Laden schon da war
+    applyDoc(JSON.parse(text)); loaded=true; toast('Daten aus Ordner geladen');
+  }
+  natOk=true; natWhy=''; document.getElementById('nxFile')?.remove();
 }
 if(NATIVE){
   NATIVE.addEventListener('message',e=>{
@@ -3478,14 +3529,14 @@ if(NATIVE){
     if(e.data.startsWith('toast\n')){toast(e.data.slice(6));return;}
     if(e.data.startsWith('saveerr\n')){saveErr(new Error(e.data.slice(8)));return;}
     if(e.data.startsWith('windata\n')){window.NEXUS_WIN=Object.assign(window.NEXUS_WIN||{},{data:e.data.slice(8)});if(!$('#set').hidden)renderSettings();return;}
+    if(e.data.startsWith('kept\n')||e.data.startsWith('keeperr\n')){ const r=natKeep, v=e.data.slice(e.data.indexOf('\n')+1); natKeep=null; if(r) r(e.data[4]==='\n'?{name:v}:{err:v}); return; }
+    if(e.data.startsWith('loaderr\n')){nForce=false;fileUnreadable(e.data.slice(8));return;}
+    if(e.data.startsWith('loadbad\n')){nForce=false;NXC.idle().then(()=>fileBroken(''));return;}
     if(!e.data.startsWith('load\n')) return;
-    const j=e.data.slice(5);
-    if(!j){if(nForce)toast('Keine Sicherungsdatei gefunden');nForce=false;return;}
-    if(loaded&&!nForce) return; nForce=false;
-    NXC.open(j).then(p=>{applyDoc(JSON.parse(p));toast('Daten aus Ordner geladen');}).catch(()=>{});
+    const f=nForce; nForce=false; fileIn(e.data.slice(5),f);
   });
   NATIVE.postMessage('full\n'+(SET.fullscreen?'1':'0'));
-  if(!loaded) NATIVE.postMessage('load');
+  NATIVE.postMessage('load');   // immer: auch mit Stand im Browser muss die Datei vor dem ersten Speichern geprüft sein
 }
 
 /* ---------- Einstellungen, Backups, Export ---------- */
@@ -3584,7 +3635,7 @@ async function encRewrite(){
   if(!NATIVE&&FS.h&&confirm('Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?')){
     try{const d=await FS.h.getDirectoryHandle('Backups'); for await(const [n] of d.entries()) if(/^nexusspace-.*\.json$/.test(n)) await d.removeEntry(n); FS.lastBk=0; await fsWrite(); toast('Alte Backups gelöscht');}catch(e){}
   }
-  alert('Verschlüsselung ist an.\n\nNicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte oder Cloud-Kopien). Diese bitte bei Bedarf selbst löschen.');
+  alert('Verschlüsselung ist an.\n\nNicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte, Cloud-Kopien oder beschädigte Dateien, die als „nexusspace-beschaedigt-…“ im Datenordner liegen). Diese bitte bei Bedarf selbst löschen.');
   if(window.NEXUS_WIN&&NATIVE) NATIVE.postMessage('legacycheck');
 }
 async function encSet(){
@@ -3758,7 +3809,7 @@ function exportMD(){
 
 /* Beenden & Vollbild */
 function quitApp(){
-  if(NATIVE){(async()=>{try{ const a=document.activeElement; if(a&&a!==document.body) a.blur(); if(!ded.hidden) syncDoc(); if(!NXLOCK) save(); clearTimeout(nT); }catch(e){} try{if(!NXLOCK)NATIVE.postMessage('save\n'+await NXC.seal(JSON.stringify(doc())));}catch(e){} NATIVE.postMessage('quit');})();return;}
+  if(NATIVE){(async()=>{try{ const a=document.activeElement; if(a&&a!==document.body) a.blur(); if(!ded.hidden) syncDoc(); if(!NXLOCK) save(); clearTimeout(nT); }catch(e){} try{await natSend();}catch(e){} NATIVE.postMessage('quit');})();return;}
   save(); if(document.fullscreenElement) document.exitFullscreen?.();
   window.close();
   setTimeout(()=>toast('Fenster bitte mit Alt+F4 schließen'),500);
@@ -6936,7 +6987,7 @@ if(WIN||LIN){
     const w=b.dataset.w;
     if(w==='min') window.chrome.webview.postMessage('min');
     else if(w==='win'){ if(WIN){ try{nFull=false;}catch(_){} window.chrome.webview.postMessage('full\n0'); setFull(false);} else $('#zfs').onclick(); }
-    else if(w==='close'){ (async()=>{try{ if(!NXLOCK) window.chrome.webview.postMessage('save\n'+await NXC.seal(JSON.stringify(doc()))); }catch(_){} setTimeout(()=>window.chrome.webview.postMessage('quit'),150);})(); }
+    else if(w==='close'){ (async()=>{try{ await natSend(); }catch(_){} setTimeout(()=>window.chrome.webview.postMessage('quit'),150);})(); }
   });
 }
 })();
@@ -7218,7 +7269,7 @@ D.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.eff;
 async function setLang(l){
   if(l===LANG) return;
   saveSet(); try{localStorage.setItem('nx-lang',l);}catch(e){}
-  if(NATIVE&&!NXLOCK){ clearTimeout(nT); NATIVE.postMessage('lang\n'+l); NATIVE.postMessage('save\n'+await NXC.seal(JSON.stringify(doc()))); }
+  if(NATIVE&&!NXLOCK){ clearTimeout(nT); NATIVE.postMessage('lang\n'+l); await natSend(); }
   try{sessionStorage.removeItem('nx-lang-try');}catch(e){}
   setTimeout(()=>location.assign(nxLangUrl(l)),NATIVE?350:60);
 }
