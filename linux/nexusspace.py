@@ -307,10 +307,11 @@ def handle(msg):
             do_save(rest)
         except (OSError, ValueError) as e:
             return 'saveerr\n' + (getattr(e, 'strerror', None) or str(e))
+        return 'saved\n'
     elif cmd == 'load':
         return load_data()
     elif cmd == 'keep':
-        if rest != 'beschaedigt':
+        if rest not in ('beschaedigt', 'vorher'):
             return 'keeperr\n'
         try:
             return 'kept\n' + keep_copy(rest)

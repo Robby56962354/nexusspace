@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-5tAu7r7GY769zK3be2cX9qOZ89UQtrkov5r8XDg+7yM=' 'sha256-hfK1iHaPd+UITon5JLkoIu+ZzyBPBei/IRd+SpOkflI=' 'sha256-UluG7SzBnj56nQ1qqaHKGljvDwlvRa5ndpl5Z6+rQ3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-Gijvu6sEPWtI9wuKDntRybVRX9Fr2LquSl0uiierjgE=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w=' 'sha256-UluG7SzBnj56nQ1qqaHKGljvDwlvRa5ndpl5Z6+rQ3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -1954,9 +1954,9 @@ const NXC=(()=>{
     const r=done; done=null; r&&r(a);
   };
   q('.c').onclick=()=>{hide(); const r=done; done=null; r&&r(null);};
-  return {seal,open,idle,envOf,isEnv,enable,disable,hash,on:()=>!!cur,askNew:()=>ask('set'),cached:'',seq:0};
+  return {seal,open,idle,envOf,knows:e=>keys.has(kid(e.salt,e.iter)),isEnv,enable,disable,hash,on:()=>!!cur,askNew:()=>ask('set'),cached:'',seq:0};
 })();
-window.nxSnap=()=>NXLOCK||!natOk?null:(NXC.on()?(NXC.cached||null):JSON.stringify(doc()));
+window.nxSnap=()=>{ if(NXLOCK||!natOk) return null; const f=liveFn; liveFn=null; if(f) f(); return NXC.on()?(NXC.cached||null):JSON.stringify(stamped()); };
 
 /* ---------- Prüfung aller geladenen Daten (Start, Import, .nx, Backups, Ordner) ----------
    Nur bekannte Felder mit gültigen Werten werden übernommen: IDs [A-Za-z0-9_-], Farben #hex,
@@ -1972,7 +1972,7 @@ const NXV=(()=>{
   const K_ITEM=new Set('id type x y w h color text done html imp due from memo bubble head pin cnext cdir fs mfs ff tilt stk pl att title folder md updated pid so cat at'.split(' '));
   const K_ATT=new Set(['id','name','size','type']), K_CONN=new Set(['id','from','to','color']), K_STROKE=new Set(['id','pts','color','width','hw']);
   const K_PAGE=new Set(['id','name','items','conns','strokes','view']);
-  const K_DOC=new Set('pages cur archive attachments savedAt device settings app version items conns strokes view format nx nxExtra nxenc'.split(' '));
+  const K_DOC=new Set('pages cur archive attachments savedAt savedBy device settings app version items conns strokes view format nx nxExtra nxenc'.split(' '));
   const id=v=>typeof v==='string'&&ID.test(v)?v:undefined;
   const col=v=>typeof v==='string'&&COL.test(v)?v:undefined;
   const day=v=>typeof v==='string'&&DAY.test(v)?v:undefined;
@@ -2043,7 +2043,7 @@ const NXV=(()=>{
       const a={}; for(const [k,v] of Object.entries(o.attachments)) if(id(k)&&typeof v==='string'&&/^[A-Za-z0-9+/=]*$/.test(v)) a[k]=v;
       n.attachments=a;
     }
-    put(n,'savedAt',num(o.savedAt)); put(n,'device',(str(o.device)||'').slice(0,40).replace(/[^\w .()-]/g,''));
+    put(n,'savedAt',num(o.savedAt)); if(typeof o.savedBy==='string'&&/^[a-z0-9]{8,32}$/.test(o.savedBy)) n.savedBy=o.savedBy; put(n,'device',(str(o.device)||'').slice(0,40).replace(/[^\w .()-]/g,''));
     const ex=keep(o,o.nxExtra&&typeof o.nxExtra==='object'&&!Array.isArray(o.nxExtra)?keep(o.nxExtra,{},K_DOC):{},K_DOC);
     if(Object.keys(ex).length) n.nxExtra=ex;   // unbekannte Felder der obersten Ebene (werden beim Speichern wieder ausgeschrieben)
     return n;
@@ -2079,10 +2079,10 @@ function nxKeepOriginal(raw,where){
 /* ---------- Zustand ---------- */
 let S={items:[],conns:[],strokes:[],archive:[],view:null};
 let loaded=false;
-let NXRAW=null;
+let NXRAW=null, NXBOOT=null;   // NXBOOT: Stand aus dem Browser, wie er beim Start war (für den Vergleich mit der Notizdatei)
 {let r=null; try{r=localStorage.getItem(KEY)||localStorage.getItem('whiteboard-v1');}catch(e){}
  if(r){ if(NXC.isEnv(r)){NXRAW=r;NXLOCK=true;}
-  else try{const o=NXV.doc(JSON.parse(r)); nxKeepOriginal(r,'the saved data'); S.pages=o.pages; S.cur=o.cur; S.archive=o.archive; S.extra=o.nxExtra; loaded=true;}
+  else try{const o=NXV.doc(JSON.parse(r)); nxKeepOriginal(r,'the saved data'); S.pages=o.pages; S.cur=o.cur; S.archive=o.archive; S.extra=o.nxExtra; loaded=true; NXBOOT=r;}
   catch(e){try{localStorage.setItem(KEY+'-unlesbar',r);}catch(_){} setTimeout(()=>toast('Saved data was damaged – copy kept as “'+KEY+'-unlesbar”'),1500);} }}
 if(!S.view) S.view={x:innerWidth/2,y:innerHeight/2,z:1};
 let tool='select', penColor=PEN[0], penWidth=4, lastColor=COLORS[0];
@@ -2105,6 +2105,21 @@ function syncPage(){const p=curPage(); p.items=S.items; p.conns=S.conns; p.strok
 const snap=()=>JSON.stringify({items:S.items,conns:S.conns,strokes:S.strokes,archive:S.archive});
 let hist=[snap()], hi=0;
 const doc=()=>{syncPage();return {...(S.extra||{}),app:'NexusSpace',version:APP_VERSION,pages:S.pages,cur:S.cur,archive:S.archive,settings:SET};};
+/* App-Fenster (Windows, Linux): jeder geänderte Stand bekommt Zeit (steigt immer) und Kennung dieses Browser-Profils.
+   So ist beim nächsten Start klar, ob die Notizdatei oder der Stand im Browser neuer ist. */
+const lsv=(k,v)=>{try{if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){} return null;};
+const NID=(()=>{let v=lsv('nx-id'); if(!v||!/^[a-z0-9]{8,32}$/.test(v)){v=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join(''); lsv('nx-id',v);} return v;})();
+let stampCur=null, stampKey='';
+const stampOf=o=>o&&o.savedAt>0&&o.savedBy?{at:o.savedAt,by:o.savedBy}:null;
+const stampId=s=>s?s.by+':'+s.at:'';
+const coreOf=o=>JSON.stringify([o.pages,o.archive],(k,v)=>k==='view'?undefined:v);   // Inhalt ohne Bildausschnitt
+function adoptStamp(s){ stampCur=s; stampKey=s?coreOf(doc()):''; }
+function stamped(){
+  const d=doc(); if(!NATIVE) return d;
+  const k=coreOf(d); if(!stampCur||k!==stampKey){ stampCur={at:Math.max(Date.now(),stampCur?stampCur.at+1:0),by:NID}; stampKey=k; }
+  return {...d,savedAt:stampCur.at,savedBy:stampCur.by};
+}
+if(NXBOOT) adoptStamp(stampOf(JSON.parse(NXBOOT)));
 let saveErrT=0;
 function saveErr(e){ if(Date.now()-saveErrT<15000) return; saveErrT=Date.now();
   const q=e&&(e.name==='QuotaExceededError'||/quota/i.test(e.message||''));
@@ -2119,7 +2134,7 @@ function stickyWarn(m){
 }
 function save(){
   if(NXLOCK) return; fsSoon(); nativeSave();
-  const j=JSON.stringify(doc());
+  const j=JSON.stringify(stamped());
   if(!NXC.on()){NXC.seq++; NXC.cached=j; try{localStorage.setItem(KEY,j)}catch(e){saveErr(e);} return;}
   const n=++NXC.seq; NXC.seal(j).then(x=>{if(n!==NXC.seq)return; NXC.cached=x; try{localStorage.setItem(KEY,x)}catch(e){saveErr(e);}}).catch(saveErr);
 }
@@ -3504,15 +3519,27 @@ function nativeSave(){
   clearTimeout(nT); nT=setTimeout(natSend,700);
 }
 /* Notizdatei: geschrieben wird erst, wenn die vorhandene Datei gelesen, geprüft und bei Schäden gesichert ist. */
-let natOk=false, natWhy='', natKeep=null;
+let natOk=false, natWhy=null, natKeep=null, natMiss=false, natBusy=null, natMore=false, natAck=null, natLate=0;
 async function natSend(){
   if(!NATIVE||NXLOCK) return;
-  if(!natOk){ if(natWhy) fileBar(natWhy); return; }
-  const j=await NXC.seal(JSON.stringify(doc()));
-  if(natOk&&!NXLOCK) NATIVE.postMessage('save\n'+j);
+  if(!natOk){ natMiss=true; if(natWhy&&!document.getElementById('nxFile')) natWhy(); return; }
+  natMore=true;
+  if(!natBusy) natBusy=(async()=>{       // immer nur ein Speichern unterwegs, sonst könnte ein älterer Stand zuletzt ankommen
+    while(natMore&&natOk&&!NXLOCK){
+      natMore=false; const d=JSON.stringify(stamped()), id=stampId(stampCur), j=await NXC.seal(d);
+      if(!natOk||NXLOCK) break;
+      const ok=await new Promise(res=>{ const t=setTimeout(()=>{natAck=null;natLate++;res(false);},15000); natAck=v=>{clearTimeout(t);natAck=null;res(v);}; NATIVE.postMessage('save\n'+j); });
+      if(ok) lsv('nx-file',id);          // dieser Stand steht sicher in der Datei
+    }
+  })().finally(()=>{natBusy=null;});
+  return natBusy;
 }
+const natFlush=()=>Promise.race([natSend(),new Promise(r=>setTimeout(r,3000))]);   // vor dem Schließen: höchstens 3 Sekunden warten
+function natSaved(ok){ if(natLate) natLate--; else if(natAck) natAck(ok); }
+function natOpen(){ natOk=true; natWhy=null; if(natMiss){natMiss=false; nativeSave();} }
+function natShut(show){ natOk=false; natWhy=show; if(show) show(); }
 /* Meldung zur Notizdatei: bleibt stehen, bis man sie schließt */
-function fileBar(msg){
+function fileBar(msg,btns){
   let w=document.getElementById('nxFile');
   if(!w){ w=document.createElement('div'); w.id='nxFile'; w.setAttribute('role','alert');
     w.style.cssText='position:fixed;z-index:260;left:50%;top:70px;transform:translateX(-50%);width:max-content;max-width:min(620px,92vw);box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid #ef4444;background:#2a0d0f;color:#fff;font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:10px;box-shadow:0 14px 44px #000a';
@@ -3520,33 +3547,71 @@ function fileBar(msg){
   w.textContent='';
   const t=document.createElement('div'); t.textContent=msg; t.style.cssText='white-space:pre-line;overflow-wrap:anywhere'; w.append(t);
   const r=document.createElement('div'); r.style.cssText='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap'; w.append(r);
-  const b=document.createElement('button'); b.type='button'; b.className='btn'; b.textContent='Close'; b.onclick=()=>w.remove(); r.append(b);
+  for(const [k,label,fn] of [['close','Close'],...(btns||[])]){ const b=document.createElement('button'); b.type='button'; b.className='btn'; b.dataset.w=k; b.textContent=label; b.onclick=()=>{w.remove(); fn&&fn();}; r.append(b); }
 }
 const NOFILE='\nNothing is written to the file until this is solved. Your changes are only kept in this window’s browser storage.';
 const keepFile=kind=>new Promise(res=>{natKeep=res; NATIVE.postMessage('keep\n'+kind);});   // Kopie der Datei im Datenordner, {name} oder {err}
-function fileUnreadable(why){ natOk=false; natWhy='Your notes file could not be read.'+(why?' ('+why+')':'')+NOFILE; fileBar(natWhy); }
+function fileUnreadable(why){ natShut(()=>fileBar('Your notes file could not be read.'+(why?' ('+why+')':'')+NOFILE)); }
 async function fileBroken(why){
   natOk=false; const r=await keepFile('beschaedigt');
-  if(!r.name){ natWhy='Your notes file is damaged and could not be backed up.'+(r.err?' ('+r.err+')':'')+NOFILE; fileBar(natWhy); return; }
-  natOk=true; natWhy='';
+  if(!r.name){ natShut(()=>fileBar('Your notes file is damaged and could not be backed up.'+(r.err?' ('+r.err+')':'')+NOFILE)); return; }
+  natOpen();
   fileBar('Your notes file was damaged'+(why?' ('+why+')':'')+'.\nThe unchanged original is kept in the data folder as “'+r.name+'”. Older states are in the folder “Backups” and in Settings → Data.'
     +(loaded?'\nYou are now working with the state from this window.':''));
   if(loaded) save();
 }
 async function fileIn(j,force){
   await NXC.idle();                                  // erst den Stand im Browser entsperren
-  if(!j){ if(force) toast('No backup file found'); natOk=true; natWhy=''; if(loaded) save(); return; }
-  let text=null;
+  if(!j){ if(force) toast('No backup file found'); natOpen(); if(loaded) save(); return; }
+  let text=null, f=null;
   try{
-    if(loaded&&!force&&NXC.isEnv(j)) NXC.envOf(j);   // Browser-Stand gilt: ohne zweite Passwort-Frage nur die Hülle prüfen
-    else{ text=await NXC.open(j); NXV.doc(JSON.parse(text)); }
+    const closed=NXC.isEnv(j)&&!NXC.knows(NXC.envOf(j));
+    if(loaded&&!force&&closed) return fileUnclear(j);   // anderes Passwort: nicht vergleichbar, erst nach der Wahl danach fragen
+    text=await NXC.open(j); f=NXV.doc(JSON.parse(text));
   }catch(e){ if(e&&e.nocrypt) return fileUnreadable(e.message); return fileBroken(e instanceof SyntaxError?'':e&&e.message); }
   if(!loaded||force){
     if(NXRAW&&!loaded) try{localStorage.setItem(KEY+'-unlesbar',NXRAW);}catch(e){}
-    if(S.pages.some(p=>(p.items||[]).length)) await backupNow(true);   // was vor dem Laden schon da war
-    applyDoc(JSON.parse(text)); loaded=true; toast('Data loaded from folder');
+    if(!await fileTake(text,f)) return fileUnclear(j);
+    toast('Data loaded from folder'); return;
   }
-  natOk=true; natWhy=''; document.getElementById('nxFile')?.remove();
+  const o=fileOrder(f); NXBOOT=null;
+  if(o==='same'){ if(stampOf(f)) lsv('nx-file',stampId(stampOf(f))); natOpen(); return; }
+  if(o==='browser'){ natOpen(); save(); toast('The last changes were added to the notes file'); return; }
+  if(o==='file'&&await fileTake(text,f)){ toast('Newer state loaded from the file, the previous one is in the backups'); return; }
+  fileUnclear(j);
+}
+/* Was ist neuer? „browser“ und „file“ nur, wenn es sicher ist. nx-file = Stand, der zuletzt nachweislich in der Datei stand. */
+function fileOrder(f){
+  const b=NXBOOT?NXV.doc(JSON.parse(NXBOOT)):null, F=stampOf(f), B=stampOf(b), k=lsv('nx-file')||'', fi=stampId(F), bi=stampId(B);
+  if(b&&coreOf(f)===coreOf(b)) return 'same';
+  if(!F||!B||fi===bi) return 'unclear';
+  if(fi===k) return B.at>F.at?'browser':'file';                      // Datei unverändert: im Browser ging es weiter, oder er konnte seinen Stand nicht mehr ablegen (voll)
+  if(bi===k) return F.at>B.at?'file':'unclear';                      // Browser unverändert, Datei geändert (älter: Backup zurückgelegt?)
+  if(F.by===B.by){                                                   // beide aus diesem Profil: die Zeit steigt immer
+    if(F.at>B.at) return 'file';
+    if(k.startsWith(F.by+':')&&F.at>+k.slice(F.by.length+1)) return 'browser';   // nach dem letzten bestätigten Speichern geschrieben
+  }
+  return 'unclear';
+}
+/* Stand aus der Datei übernehmen; was im Fenster stand, kommt vorher in die Backups */
+async function fileTake(text,f){
+  if(S.pages.some(p=>(p.items||[]).length||(p.strokes||[]).length)&&coreOf(doc())!==coreOf(f)){
+    const h=NXC.hash(JSON.stringify(doc())); await backupNow(true);
+    const b=(await idbGet('backups'))||[]; if(!b[0]||b[0].h!==h) return false;
+  }
+  applyDoc(JSON.parse(text)); loaded=true; adoptStamp(stampOf(f));
+  while(NXLOCK) await new Promise(r=>setTimeout(r,0));   // direkt nach dem Entsperren ist Speichern noch gesperrt
+  lsv('nx-file',stampId(stampCur)); save();
+  document.getElementById('nxFile')?.remove(); natOpen(); return true;
+}
+function fileUnclear(j){
+  natShut(()=>fileBar('The notes file and this window contain different notes, and it is not certain which is newer. Nothing is overwritten until you choose. The other state is kept as a copy.',[
+    ['file','Use the file',()=>fileIn(j,true)],
+    ['browser','Use this window',async()=>{
+      const r=await keepFile('vorher');
+      if(!r.name){ toast('The file could not be copied, nothing was changed'); return; }
+      natOpen(); save(); toast('Previous file kept as “'+r.name+'“');
+    }]]));
 }
 if(NATIVE){
   NATIVE.addEventListener('message',e=>{
@@ -3554,7 +3619,8 @@ if(NATIVE){
     if(e.data.startsWith('http\n')){httpReply(e.data);return;}
     if(e.data==='flush'){quitApp();return;}   // Fenster wird geschlossen: erst speichern
     if(e.data.startsWith('toast\n')){toast(e.data.slice(6));return;}
-    if(e.data.startsWith('saveerr\n')){saveErr(new Error(e.data.slice(8)));return;}
+    if(e.data.startsWith('saved')){natSaved(true);return;}
+    if(e.data.startsWith('saveerr\n')){natSaved(false);saveErr(new Error(e.data.slice(8)));return;}
     if(e.data.startsWith('windata\n')){window.NEXUS_WIN=Object.assign(window.NEXUS_WIN||{},{data:e.data.slice(8)});if(!$('#set').hidden)renderSettings();return;}
     if(e.data.startsWith('kept\n')||e.data.startsWith('keeperr\n')){ const r=natKeep, v=e.data.slice(e.data.indexOf('\n')+1); natKeep=null; if(r) r(e.data[4]==='\n'?{name:v}:{err:v}); return; }
     if(e.data.startsWith('loaderr\n')){nForce=false;fileUnreadable(e.data.slice(8));return;}
@@ -3836,7 +3902,7 @@ function exportMD(){
 
 /* Beenden & Vollbild */
 function quitApp(){
-  if(NATIVE){(async()=>{try{ const a=document.activeElement; if(a&&a!==document.body) a.blur(); if(!ded.hidden) syncDoc(); if(!NXLOCK) save(); clearTimeout(nT); }catch(e){} try{await natSend();}catch(e){} NATIVE.postMessage('quit');})();return;}
+  if(NATIVE){(async()=>{try{ const a=document.activeElement; if(a&&a!==document.body) a.blur(); if(!ded.hidden) syncDoc(); if(!NXLOCK) save(); clearTimeout(nT); }catch(e){} try{await natFlush();}catch(e){} NATIVE.postMessage('quit');})();return;}
   save(); if(document.fullscreenElement) document.exitFullscreen?.();
   window.close();
   setTimeout(()=>toast('Please close the window with Alt+F4'),500);
@@ -7014,7 +7080,7 @@ if(WIN||LIN){
     const w=b.dataset.w;
     if(w==='min') window.chrome.webview.postMessage('min');
     else if(w==='win'){ if(WIN){ try{nFull=false;}catch(_){} window.chrome.webview.postMessage('full\n0'); setFull(false);} else $('#zfs').onclick(); }
-    else if(w==='close'){ (async()=>{try{ await natSend(); }catch(_){} setTimeout(()=>window.chrome.webview.postMessage('quit'),150);})(); }
+    else if(w==='close'){ (async()=>{try{ await natFlush(); }catch(_){} setTimeout(()=>window.chrome.webview.postMessage('quit'),150);})(); }
   });
 }
 })();
@@ -7201,7 +7267,7 @@ vp.addEventListener('pointerdown',e=>{
 render();
 })();
 /* 1.6.8: verschlüsselte Daten beim Start entsperren */
-if(NXRAW) NXC.open(NXRAW).then(p=>{applyDoc(JSON.parse(p)); loaded=true; hist=[snap()]; hi=0; return nxSealUnreadable();}).catch(e=>toast(e.message||'Unlocking failed'));
+if(NXRAW) NXC.open(NXRAW).then(p=>{applyDoc(JSON.parse(p)); loaded=true; NXBOOT=p; adoptStamp(stampOf(JSON.parse(p))); hist=[snap()]; hi=0; return nxSealUnreadable();}).catch(e=>toast(e.message||'Unlocking failed'));
 
 /* ---------- 1.7.0: Verbinden-Werkzeug, „Mehr“, Einrichtung beim ersten Start, Reiter, Leistungsprüfung, Sprache ---------- */
 (()=>{
@@ -7296,7 +7362,7 @@ D.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.eff;
 async function setLang(l){
   if(l===LANG) return;
   saveSet(); try{localStorage.setItem('nx-lang',l);}catch(e){}
-  if(NATIVE&&!NXLOCK){ clearTimeout(nT); NATIVE.postMessage('lang\n'+l); await natSend(); }
+  if(NATIVE&&!NXLOCK){ clearTimeout(nT); NATIVE.postMessage('lang\n'+l); await natFlush(); }
   try{sessionStorage.removeItem('nx-lang-try');}catch(e){}
   setTimeout(()=>location.assign(nxLangUrl(l)),NATIVE?350:60);
 }

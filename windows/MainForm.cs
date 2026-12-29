@@ -433,7 +433,7 @@ namespace NexusSpace
         /// <summary>Die Notizdatei unverändert neben das Original kopieren, bevor die App sie ersetzt.</summary>
         private string KeepCopy(string kind)
         {
-            if (kind != "beschaedigt") return "keeperr\n";
+            if (kind != "beschaedigt" && kind != "vorher") return "keeperr\n";
             string path = null;
             bool created = false;
             try
@@ -470,6 +470,7 @@ namespace NexusSpace
                 string tmp = DataFile + ".tmp";
                 File.WriteAllText(tmp, json, utf8);
                 if (File.Exists(DataFile)) File.Replace(tmp, DataFile, null); else File.Move(tmp, DataFile);
+                Post("saved\n");
 
                 if ((DateTime.Now - lastBackup).TotalMinutes <= 30) return;
                 lastBackup = DateTime.Now;
