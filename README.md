@@ -1,74 +1,139 @@
-<img src="assets/logo.svg" width="96" alt="NexusSpace logo">
+<img src="docs/readme/nexusspace-en.gif" width="100%" alt="NexusSpace in motion: notes, tiles, folders and looks">
 
-# NexusSpace
+<h1 align="center">NexusSpace</h1>
+
+<h3 align="center">Your head is full. Your board has room.</h3>
+
+<p align="center">NexusSpace is an endless whiteboard for notes, tasks and long texts.<br>Double click, start typing and draw a line to whatever belongs together.<br>Everything stays on your computer. No account, no cloud, no telemetry.</p>
+
+<div align="center">
 
 **English** · [Deutsch](README.de.md)
 
-Infinite whiteboard for notes, connected tasks, thought bubbles and A4 folders.
-Runs **locally** on Windows and Linux or as a **web app on your own server**. No cloud, no account, no telemetry.
+</div>
 
-![NexusSpace in the default look Spectrum](docs/screenshot.png)
+<p align="center"><a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="https://img.shields.io/github/v/release/Robby56962354/nexusspace?style=for-the-badge&label=Newest%20version&labelColor=17171b&color=c8195a" alt="Newest version"></a></p>
 
-## Features
+<p align="center">
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe"><img src="docs/readme/download-windows-en.png" width="205" alt="Download the setup for Windows"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage"><img src="docs/readme/download-linux-en.png" width="205" alt="Download the AppImage for Linux"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip"><img src="docs/readme/download-arch-en.png" width="205" alt="Download the package for Arch Linux"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip"><img src="docs/readme/download-web-en.png" width="205" alt="Download the web version"></a>
+</p>
 
-- Notes, categories, connected tasks (Start → 1. → 2. → End), due dates and importance
-- A4 folders with Markdown, folder shelf, search across all pages, timeline
-- Drawing, letter pen, stickers, attachments, drop emails (.eml) onto the board
-- Export as PDF, PNG, Markdown or JSON; `.nx` file to sync between devices
-- Four looks: **Spectrum** (default), Obsidian glass, Paper and HUD – Settings → General
-- **Optional encryption** with your own password (AES-256)
-- Setup on first start: choose look, effects and tools yourself; a speed check names what slows the app down
-- English and German – German is only loaded when you select it
-- AI help through [Ollama](https://ollama.com) – only on your own computer (test phase)
+<p align="center"><sub>These buttons always give you the newest version. There is also a <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-portable.zip">portable version for Windows</a>, <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/SHA256SUMS.txt">checksums</a> and a list of <a href="CHANGELOG.md">what is new</a>.</sub></p>
 
-## Install
+<img src="docs/readme/line.svg" width="100%" alt="">
 
-Ready-made packages are under **Releases**.
+## Install on Windows
 
-| System | Package | How |
-|---|---|---|
-| **Windows 10/11** | `NexusSpace-<version>-Windows-Setup.exe` | Double-click. No administrator rights, with uninstaller. Needs the WebView2 Runtime (included in Windows 11). |
-| Windows without installing | `NexusSpace-<version>-Windows-portable.zip` | Unzip, start `NexusSpace.exe`. |
-| **Linux (any)** | `NexusSpace-<version>-x86_64.AppImage` | Make it executable, start it. Needs Python 3, works best with Chromium. |
-| **Linux (Arch, Hyprland)** | `NexusSpace-<version>-Linux.zip` | Unzip, `./install.sh`. With Hyprland: `./install.sh --hyprland`. See [linux/README.md](linux/README.md). |
-| **Web / iPad** | `NexusSpace-<version>-Web.zip` or the folder `web/` | Publish on your own server or Netlify. See [web/README.md](web/README.md). |
+### With a double click
 
-**Check the download:** every release includes `SHA256SUMS.txt`. Compare the checksum of your file:
-Windows `certutil -hashfile NexusSpace-<version>-Windows-Setup.exe SHA256`, Linux `sha256sum -c SHA256SUMS.txt --ignore-missing`.
+<!-- windows-setup -->
 
-Windows may show SmartScreen (“More info” → “Run anyway”), because the files are not signed. If you do not trust them, build them yourself (see below).
+1. [Download the setup](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe).
+2. Open the file. You do not need administrator rights.
+3. Follow the steps and start NexusSpace.
 
-## Privacy in short
+### With PowerShell
 
-- Your notes stay on your device. The app loads nothing from other servers and sends no notes to the internet. Exceptions: links open in your browser, the web version loads the app from your own server, and `install.sh --ollama` downloads Ollama.
-- Windows asks for the storage location on first start (default: `%APPDATA%\NexusSpace`).
-- Turn on encryption: Settings → Data → Encryption. Without the password the data cannot be recovered.
-- Details: [PRIVACY.md](PRIVACY.md)
+<!-- windows-powershell -->
 
-## Repository layout
+Open PowerShell and paste these lines:
 
-```
-app/src/NexusSpace.html the app (HTML, CSS, JavaScript) – source for all systems, texts as ⟦English¦Deutsch⟧
-app/                    built: NexusSpace.html (English), NexusSpace.de.html (German)
-windows/                C# program (WebView2 window, saving, attachments, Ollama bridge) + installer (NSIS)
-linux/                  Python launcher (local service on 127.0.0.1 only) + install.sh (+ Hyprland) + AppImage
-web/                    web version (built from app/) + examples for Netlify, Caddy, nginx
-tools/build.py          builds both languages, the web version and the packages
+```powershell
+# 1. Download the setup
+$setup = "$env:USERPROFILE\Downloads\NexusSpace-Setup.exe"
+Invoke-WebRequest "https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe" -OutFile $setup -UseBasicParsing
+
+# 2. Show the checksum and compare it with SHA256SUMS.txt
+Get-FileHash $setup
+
+# 3. Start the installation
+Start-Process $setup
 ```
 
-## Build it yourself
+> [!NOTE]
+> **Windows may call the app unsafe.** That happens because the file is not signed. Click “More info” and then “Run anyway”. If you have doubts, upload the file to [VirusTotal](https://www.virustotal.com) first and look at the result.
+
+NexusSpace runs on Windows 10 and 11 and needs the WebView2 Runtime, which Windows 11 already includes. If you do not want to install anything, take the [portable version](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-portable.zip), unzip it and start `NexusSpace.exe`.
+
+<img src="docs/readme/line.svg" width="100%" alt="">
+
+## Linux
+
+Download the [AppImage](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage), make it executable and start it. It runs on any distribution, needs Python 3 and works best with Chromium.
 
 ```bash
-# After every change to app/src/NexusSpace.html
+chmod +x NexusSpace-Linux-x86_64.AppImage
+./NexusSpace-Linux-x86_64.AppImage
+```
+
+## Arch Linux
+
+Arch has a [package of its own](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip) with an entry in your app menu and, if you like, shortcuts for Hyprland.
+
+```bash
+unzip NexusSpace-Arch-Linux.zip
+cd NexusSpace-*-Linux
+./install.sh             # with Hyprland: ./install.sh --hyprland
+```
+
+More about it in [linux/README.md](linux/README.md).
+
+## Web
+
+The [web version](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip) is a finished page without a database. This is how you try it on your own computer:
+
+<img src="docs/readme/web-en.gif" width="100%" alt="Unpack the web version, start it and open it in the browser">
+
+```bash
+unzip NexusSpace-Web.zip
+cd NexusSpace-*-Web
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+Now open `http://localhost:8080` in your browser.
+
+**You want it on the internet?** Unpack the file and drag the folder onto [Netlify Drop](https://app.netlify.com/drop). After a moment you get your own address. If you run your own server, you will find ready examples for Caddy and nginx with name and password in [web/README.md](web/README.md). Your notes stay in the browser either way and never reach the server.
+
+<img src="docs/readme/line.svg" width="100%" alt="">
+
+## What else it can do
+
+* Due dates, importance and a timeline across all pages
+* Drawing, stickers, attachments and emails you drop onto the board
+* Export as PDF, PNG, Markdown or JSON
+* Encryption with your own password (AES 256), if you want it
+* English and German
+* Help from [Ollama](https://ollama.com), only on your own computer (test phase)
+
+## Your data
+
+Your notes stay on your device, and Windows asks on the first start where to keep them. If you turn on encryption, remember the password well. Nobody can restore it, not even me. All details are in [PRIVACY.md](PRIVACY.md).
+
+<details>
+<summary><b>Build it yourself</b></summary>
+
+<br>
+
+The whole app lives in `app/src/NexusSpace.html`. This is how it becomes the finished packages:
+
+```bash
+# Build both languages and the web version
 python3 tools/build.py
 
-# Windows program (Windows, Linux or macOS with .NET SDK 8)
+# Windows program, needs the .NET SDK 8
 dotnet build windows -c Release
 
-# All packages + dist/SHA256SUMS.txt (installer needs makensis, AppImage needs appimagetool)
+# All packages and checksums, needs makensis and appimagetool
 python3 tools/build.py --release
 ```
 
-## License
+</details>
 
-MIT – see [LICENSE](LICENSE). Third-party parts: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+<img src="docs/readme/line.svg" width="100%" alt="">
+
+<a href="https://github.com/Robby56962354"><img src="docs/readme/developer-en.png" width="100%" alt="An app by Robby56962354"></a>
+
+<p align="center"><sub><a href="LICENSE">MIT license</a> · <a href="PRIVACY.md">Privacy</a> · <a href="SECURITY.md">Security</a> · <a href="CHANGELOG.md">Changes</a> · <a href="THIRD-PARTY-NOTICES.md">Third party parts</a></sub></p>

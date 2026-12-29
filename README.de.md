@@ -1,74 +1,139 @@
-<img src="assets/logo.svg" width="96" alt="NexusSpace-Logo">
+<img src="docs/readme/nexusspace-de.gif" width="100%" alt="NexusSpace in Bewegung: Notizen, Kacheln, Mappen und Designs">
 
-# NexusSpace
+<h1 align="center">NexusSpace</h1>
+
+<h3 align="center">Dein Kopf ist voll. Dein Board hat Platz.</h3>
+
+<p align="center">NexusSpace ist ein endloses Whiteboard für Notizen, Aufgaben und lange Texte.<br>Du klickst doppelt, schreibst los und ziehst eine Linie zu dem, was dazugehört.<br>Alles bleibt auf deinem Rechner. Kein Konto, keine Cloud, keine Telemetrie.</p>
+
+<div align="center">
 
 [English](README.md) · **Deutsch**
 
-Unendliches Whiteboard für Notizen, verbundene Aufgaben, Gedanken-Blasen und A4-Mappen.
-Läuft **lokal** auf Windows und Linux oder als **Web-App auf deinem eigenen Server**. Keine Cloud, kein Konto, keine Telemetrie.
+</div>
 
-![NexusSpace im Standard-Look Spektrum](docs/screenshot.png)
+<p align="center"><a href="https://github.com/Robby56962354/nexusspace/releases/latest"><img src="https://img.shields.io/github/v/release/Robby56962354/nexusspace?style=for-the-badge&label=Neueste%20Version&labelColor=17171b&color=c8195a" alt="Neueste Version"></a></p>
 
-## Funktionen
+<p align="center">
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe"><img src="docs/readme/download-windows-de.png" width="205" alt="Setup für Windows herunterladen"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage"><img src="docs/readme/download-linux-de.png" width="205" alt="AppImage für Linux herunterladen"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip"><img src="docs/readme/download-arch-de.png" width="205" alt="Paket für Arch Linux herunterladen"></a>
+<a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip"><img src="docs/readme/download-web-de.png" width="205" alt="Webversion herunterladen"></a>
+</p>
 
-- Notizen, Kategorien, verbundene Aufgaben (Start → 1. → 2. → Ende), Fristen und Wichtigkeit
-- A4-Mappen mit Markdown, Ordner-Fach, Suche über alle Seiten, Zeitlinie
-- Zeichnen, Buchstaben-Stift, Sticker, Anhänge, E-Mails (.eml) aufs Board ziehen
-- Export als PDF, PNG, Markdown oder JSON; `.nx`-Datei zum Abgleich zwischen Geräten
-- Vier Looks: **Spektrum** (Standard), Obsidian-Glas, Papier und HUD – unter Einstellungen → Allgemein
-- **Optionale Verschlüsselung** mit eigenem Passwort (AES-256)
-- Einrichtung beim ersten Start: Aussehen, Effekte und Werkzeuge selbst wählen; Leistungsprüfung nennt, was bremst
-- Englisch und Deutsch – Deutsch wird nur geladen, wenn du es auswählst
-- KI-Hilfe über [Ollama](https://ollama.com) – nur auf dem eigenen Rechner (Testphase)
+<p align="center"><sub>Über diese Knöpfe bekommst du immer die neueste Version. Es gibt auch eine <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-portable.zip">portable Version für Windows</a>, <a href="https://github.com/Robby56962354/nexusspace/releases/latest/download/SHA256SUMS.txt">Prüfsummen</a> und eine Liste mit <a href="CHANGELOG.md">allen Neuerungen</a>.</sub></p>
 
-## Installieren
+<img src="docs/readme/line.svg" width="100%" alt="">
 
-Fertige Pakete gibt es unter **Releases**.
+## Auf Windows installieren
 
-| System | Paket | Kurz |
-|---|---|---|
-| **Windows 10/11** | `NexusSpace-<Version>-Windows-Setup.exe` | Doppelklicken. Ohne Administratorrechte, mit Deinstallation. Braucht die WebView2-Runtime (bei Windows 11 dabei). |
-| Windows ohne Installation | `NexusSpace-<Version>-Windows-portable.zip` | Entpacken, `NexusSpace.exe` starten. |
-| **Linux (alle)** | `NexusSpace-<Version>-x86_64.AppImage` | Ausführbar machen, starten. Braucht Python 3, am besten mit Chromium. |
-| **Linux (Arch, Hyprland)** | `NexusSpace-<Version>-Linux.zip` | Entpacken, `./install.sh`. Mit Hyprland: `./install.sh --hyprland`. Siehe [linux/LIESMICH.md](linux/LIESMICH.md). |
-| **Web / iPad** | `NexusSpace-<Version>-Web.zip` oder Ordner `web/` | Auf einem eigenen Server oder Netlify veröffentlichen. Siehe [web/LIESMICH.md](web/LIESMICH.md). |
+### Mit Doppelklick
 
-**Download prüfen:** Zu jedem Release gehört `SHA256SUMS.txt`. Vergleiche die Prüfsumme deiner Datei damit:
-Windows `certutil -hashfile NexusSpace-<Version>-Windows-Setup.exe SHA256`, Linux `sha256sum -c SHA256SUMS.txt --ignore-missing`.
+<!-- windows-setup -->
 
-Windows meldet bei unbekannten Programmen evtl. SmartScreen („Weitere Informationen“ → „Trotzdem ausführen“), weil die `.exe` nicht signiert ist. Wer der Datei nicht traut, baut sie selbst (siehe unten).
+1. [Lade das Setup herunter](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe).
+2. Öffne die Datei. Administratorrechte brauchst du nicht.
+3. Folge den Schritten und starte NexusSpace.
 
-## Datenschutz in Kürze
+### Mit PowerShell
 
-- Deine Notizen bleiben auf deinem Gerät. Die App lädt keine fremden Inhalte nach und sendet keine Notizen ins Internet. Ausnahmen: Links öffnen sich im Browser, die Web-Version lädt die App von deinem eigenen Server, und `install.sh --ollama` lädt Ollama herunter. Details in [DATENSCHUTZ.md](DATENSCHUTZ.md).
-- Windows fragt beim ersten Start nach dem Speicherort (Standard: `%APPDATA%\NexusSpace`).
-- Verschlüsselung einschalten: Einstellungen → Verschlüsselung. Ohne Passwort sind die Daten nicht wiederherstellbar.
-- Details: [DATENSCHUTZ.md](DATENSCHUTZ.md)
+<!-- windows-powershell -->
 
-## Aufbau des Repositorys
+Öffne PowerShell und füge diese Zeilen ein:
 
-```
-app/src/NexusSpace.html die App (HTML, CSS, JavaScript) – Quelle für alle Systeme, Texte als ⟦English¦Deutsch⟧
-app/                    gebaut: NexusSpace.html (Englisch), NexusSpace.de.html (Deutsch)
-windows/                C#-Programm (WebView2-Fenster, Speichern, Anhänge, Ollama-Brücke) + Installer (NSIS)
-linux/                  Python-Starter (lokaler Dienst nur auf 127.0.0.1) + install.sh (+ Hyprland) + AppImage
-web/                    Web-Version (wird aus app/ gebaut) + Beispiele für Netlify, Caddy, nginx
-tools/build.py          baut beide Sprachen, die Web-Version und die Pakete
+```powershell
+# 1. Setup herunterladen
+$setup = "$env:USERPROFILE\Downloads\NexusSpace-Setup.exe"
+Invoke-WebRequest "https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe" -OutFile $setup -UseBasicParsing
+
+# 2. Prüfsumme anzeigen und mit SHA256SUMS.txt vergleichen
+Get-FileHash $setup
+
+# 3. Installation starten
+Start-Process $setup
 ```
 
-## Selbst bauen
+> [!NOTE]
+> **Windows nennt die App vielleicht unsicher.** Das liegt daran, dass die Datei nicht signiert ist. Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Wenn du Bedenken hast, lade die Datei vorher bei [VirusTotal](https://www.virustotal.com) hoch und sieh dir das Ergebnis an.
+
+NexusSpace läuft auf Windows 10 und 11 und braucht die WebView2 Runtime, die bei Windows 11 schon dabei ist. Wenn du nichts installieren willst, nimm die [portable Version](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-portable.zip), entpacke sie und starte `NexusSpace.exe`.
+
+<img src="docs/readme/line.svg" width="100%" alt="">
+
+## Linux
+
+Lade das [AppImage](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage) herunter, mach es ausführbar und starte es. Es läuft auf jeder Distribution, braucht Python 3 und läuft am besten mit Chromium.
 
 ```bash
-# Web-Version erzeugen (nach jeder Änderung an app/src/NexusSpace.html)
+chmod +x NexusSpace-Linux-x86_64.AppImage
+./NexusSpace-Linux-x86_64.AppImage
+```
+
+## Arch Linux
+
+Für Arch gibt es ein [eigenes Paket](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip) mit Eintrag im App Menü und auf Wunsch mit Tastenkürzeln für Hyprland.
+
+```bash
+unzip NexusSpace-Arch-Linux.zip
+cd NexusSpace-*-Linux
+./install.sh             # mit Hyprland: ./install.sh --hyprland
+```
+
+Mehr dazu steht in [linux/LIESMICH.md](linux/LIESMICH.md).
+
+## Web
+
+Die [Webversion](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip) ist eine fertige Seite ohne Datenbank. So probierst du sie auf deinem eigenen Rechner aus:
+
+<img src="docs/readme/web-de.gif" width="100%" alt="Webversion entpacken, starten und im Browser öffnen">
+
+```bash
+unzip NexusSpace-Web.zip
+cd NexusSpace-*-Web
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+Öffne jetzt `http://localhost:8080` in deinem Browser.
+
+**Du willst sie im Internet haben?** Entpacke die Datei und zieh den Ordner auf [Netlify Drop](https://app.netlify.com/drop). Kurz darauf bekommst du deine eigene Adresse. Wenn du einen eigenen Server hast, findest du fertige Beispiele für Caddy und nginx mit Name und Passwort in [web/LIESMICH.md](web/LIESMICH.md). Deine Notizen bleiben so oder so im Browser und kommen nie auf den Server.
+
+<img src="docs/readme/line.svg" width="100%" alt="">
+
+## Was es noch kann
+
+* Fristen, Wichtigkeit und eine Zeitlinie über alle Seiten
+* Zeichnen, Sticker, Anhänge und Mails, die du aufs Board ziehst
+* Ausgabe als PDF, PNG, Markdown oder JSON
+* Verschlüsselung mit eigenem Passwort (AES 256), wenn du willst
+* Englisch und Deutsch
+* Hilfe von [Ollama](https://ollama.com), nur auf deinem eigenen Rechner (Testphase)
+
+## Deine Daten
+
+Deine Notizen bleiben auf deinem Gerät, und Windows fragt dich beim ersten Start nach dem Speicherort. Wenn du die Verschlüsselung einschaltest, merk dir das Passwort gut. Niemand kann es wiederherstellen, auch ich nicht. Alles Weitere steht in [DATENSCHUTZ.md](DATENSCHUTZ.md).
+
+<details>
+<summary><b>Selbst bauen</b></summary>
+
+<br>
+
+Die ganze App steckt in `app/src/NexusSpace.html`. So werden daraus die fertigen Pakete:
+
+```bash
+# Beide Sprachen und die Webversion bauen
 python3 tools/build.py
 
-# Windows-Programm (Windows, Linux oder macOS mit .NET SDK 8)
+# Windows Programm, braucht das .NET SDK 8
 dotnet build windows -c Release
 
-# alle Pakete + dist/SHA256SUMS.txt (Installer braucht makensis, AppImage braucht appimagetool)
+# Alle Pakete und Prüfsummen, braucht makensis und appimagetool
 python3 tools/build.py --release
 ```
 
-## Lizenz
+</details>
 
-MIT – siehe [LICENSE](LICENSE). Fremde Bestandteile: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+<img src="docs/readme/line.svg" width="100%" alt="">
+
+<a href="https://github.com/Robby56962354"><img src="docs/readme/developer-de.png" width="100%" alt="Eine App von Robby56962354"></a>
+
+<p align="center"><sub><a href="LICENSE">MIT Lizenz</a> · <a href="DATENSCHUTZ.md">Datenschutz</a> · <a href="SECURITY.md">Sicherheit</a> · <a href="CHANGELOG.md">Änderungen</a> · <a href="THIRD-PARTY-NOTICES.md">Fremde Bestandteile</a></sub></p>

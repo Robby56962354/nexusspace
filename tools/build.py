@@ -213,6 +213,23 @@ def checksums():
     print('dist/SHA256SUMS.txt')
 
 
+def github(ver):
+    """Kopien mit festen Namen unter dist/github/: so zeigt releases/latest/download/<Name> immer auf die neueste Version."""
+    base, ziel = f'NexusSpace-{slug(ver)}', os.path.join(DIST, 'github')
+    shutil.rmtree(ziel, ignore_errors=True)
+    os.makedirs(ziel)
+    lines = []
+    for alt, neu in (('-Windows-Setup.exe', '-Windows-Setup.exe'), ('-Windows-portable.zip', '-Windows-portable.zip'),
+                     ('-x86_64.AppImage', '-Linux-x86_64.AppImage'), ('-Linux.zip', '-Arch-Linux.zip'), ('-Web.zip', '-Web.zip')):
+        src = os.path.join(DIST, base + alt)
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(ziel, 'NexusSpace' + neu))
+            with open(src, 'rb') as f:
+                lines.append(f'{hashlib.sha256(f.read()).hexdigest()}  NexusSpace{neu}')
+    write(os.path.join(ziel, 'SHA256SUMS.txt'), '\n'.join(lines) + '\n')
+    print('dist/github/')
+
+
 if __name__ == '__main__':
     build_app()
     v = build_web()
@@ -220,3 +237,4 @@ if __name__ == '__main__':
         shutil.rmtree(DIST, ignore_errors=True)
         release(v)
         checksums()
+        github(v)
