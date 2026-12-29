@@ -1835,7 +1835,7 @@ const NXW=(()=>{
   async function take(steal){
     let got;
     if(locks) try{ got=await viaLock(steal?{steal:true}:{ifAvailable:true}); }catch(e){ locks=null; }
-    if(!locks) got=await viaMark(steal);
+    if(!locks) return viaMark(steal);                    // schreibt die Marke selbst, und nur einmal
     if(got) put(TK,id);
     return got;
   }
@@ -1899,8 +1899,8 @@ const NXW=(()=>{
   setInterval(async()=>{ if(state!=='off'||asking||mode==='taken'){ quiet=0; return; }
     quiet=await isFree()?quiet+1:0; if(quiet>=3&&state==='off'&&!asking){ asking=true; mode='saving'; grab(); }   // länger frei als ein Neuladen dauert: hier weiter
   },1000);
-  addEventListener('storage',e=>{ if(e.storageArea===L&&e.key===TK&&e.newValue&&e.newValue!==id) lose(); });
-  addEventListener('load',()=>addEventListener('pagehide',()=>{ if(get(TK)===id) put(TK,null); }));   // nach allen anderen, die beim Schließen noch speichern
+  addEventListener('storage',e=>{ if(e.storageArea===L&&e.key===TK&&taken()) lose(); });   // der jetzige Stand zählt, die Meldung kann schon überholt sein
+  addEventListener('pagehide',()=>{ if(get(TK)===id) put(TK,null); });   // sofort anmelden, auch wenn die Seite noch lädt; ohne Marke darf dieses Fenster gleich danach noch zu Ende speichern
   addEventListener('pageshow',e=>{ if(e.persisted) reload(); });
 
   /* Anzeige: liegt über allem und nimmt der App jede Eingabe ab */
