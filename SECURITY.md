@@ -1,7 +1,17 @@
-# Reporting security vulnerabilities
+# Reporting security issues
 
-Please do **not** report security problems as a public issue. Use
-GitHub → “Security” tab → “Report a vulnerability” (private report).
+Please do **not** report security problems as a public issue, but through
+GitHub → tab “Security” → “Report a vulnerability” (private report).
 
-Helpful details: affected version, system (Windows/Linux/Web), steps to reproduce.
-Please do **not** attach any real notes.
+Helpful: affected version, system (Windows/Linux/Web), steps to reproduce.
+Please do **not attach real notes**.
+
+---
+
+## Deutsch: Sicherheitslücken melden
+
+Bitte melde Sicherheitsprobleme **nicht** als öffentliches Issue, sondern über
+GitHub → Tab „Security“ → „Report a vulnerability“ (private Meldung).
+
+Hilfreich sind: betroffene Version, System (Windows/Linux/Web), Schritte zum Nachstellen.
+Bitte hänge **keine echten Notizen** an.

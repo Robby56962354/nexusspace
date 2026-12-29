@@ -2,6 +2,7 @@
 windows/bin/
 windows/obj/
 dist/
+build/
 *.zip
 
 # Niemals Notizen, Backups, Exporte oder Zugangsdaten einchecken
@@ -33,3 +34,21 @@ Thumbs.db
 
 # Python
 __pycache__/
+
+# Programme, Zugangsdaten und lokale App-Daten
+*.AppImage
+*.exe
+*.dll
+*.pdb
+*.p12
+id_rsa*
+id_ed25519*
+credentials.json
+secrets.json
+browser/
+WebView2/
+.local/share/nexusspace/
+NexusSpace/Daten/
+token
+nexusspace-start.html
+start-*.html

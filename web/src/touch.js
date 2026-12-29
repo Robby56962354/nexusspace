@@ -82,7 +82,7 @@ function touchEnd(e){
   if(pinch){
     e.stopImmediatePropagation();
     if(!P.size){ // 2-Finger-Tipp = Rückgängig
-      if(!pinch.moved&&Date.now()-pinch.t<300&&e.type==='pointerup'){undo();toast('Undo');}
+      if(!pinch.moved&&Date.now()-pinch.t<300&&e.type==='pointerup'){undo();toast('⟦Undo¦Rückgängig⟧');}
       pinch=null;
     }
     return;
@@ -134,13 +134,13 @@ const _rs=renderSettings;
 renderSettings=function(){
   _rs.apply(this,arguments);
   const t=lastSave();
-  $('#sFsInfo').textContent='Runs automatically in the app. With 💾 you save everything as a .nx file into a folder of your choice (Files app, iCloud Drive). '
-    +(t?'Last saved: '+new Date(t).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}):'Never saved yet.');
-  $('#sFsPick').textContent='Save as .nx'; $('#sFsLoad').textContent='Open .nx';
+  $('#sFsInfo').textContent='⟦Runs automatically in the app. With 💾 you save everything as a .nx file in a folder of your choice (Files app, iCloud Drive).¦Läuft automatisch in der App. Mit 💾 sicherst du alles als .nx-Datei in einen Ordner deiner Wahl (Dateien-App, iCloud Drive).⟧ '
+    +(t?'⟦Last saved:¦Zuletzt gesichert:⟧ '+new Date(t).toLocaleString(LOC,{dateStyle:'short',timeStyle:'short'}):'⟦Never saved yet.¦Noch nie gesichert.⟧');
+  $('#sFsPick').textContent='⟦Save as .nx¦Als .nx sichern⟧'; $('#sFsLoad').textContent='⟦Open .nx¦.nx öffnen⟧';
 };
 fsPick=async()=>saveToFolder();
 fsLoad=async()=>NX.open();
-$('#zfs').insertAdjacentHTML('afterend','<button class="ib" id="zsave" title="Save as .nx file (⌘S)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><i></i></button>');
+$('#zfs').insertAdjacentHTML('afterend','<button class="ib" id="zsave" title="⟦Save as .nx file (⌘S)¦Als .nx-Datei sichern (⌘S)⟧"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><i></i></button>');
 const zb=$('#zsave'); zb.onclick=saveToFolder;
 function updBtn(){zb.classList.toggle('dirty',dirty);}
 addEventListener('keydown',e=>{
@@ -149,8 +149,8 @@ addEventListener('keydown',e=>{
 setTimeout(()=>{
   const has=S.pages.some(p=>(p.items||[]).length); if(!has) return;
   const t=lastSave(), days=(Date.now()-t)/864e5;
-  if(!t) toast('Tip: use 💾 at the bottom left to save as a .nx file into a folder of your choice');
-  else if(days>3) toast('Last backup '+Math.floor(days)+' days ago – tap 💾');
+  if(!t) toast('⟦Tip: use 💾 at the bottom left to save a .nx file in a folder of your choice¦Tipp: Mit 💾 unten links als .nx-Datei in einen Ordner deiner Wahl sichern⟧');
+  else if(days>3) toast('⟦Last saved¦Letzte Sicherung vor⟧ '+Math.floor(days)+' ⟦days ago – tap 💾¦Tagen – 💾 tippen⟧');
 },5000);
 try{navigator.storage?.persist?.();}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});

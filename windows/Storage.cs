@@ -51,8 +51,8 @@ namespace NexusSpace
                 CopyData(LegacyRoot, chosen);
                 RecordMigration(LegacyRoot, chosen);   // Nachweis, welche Dateien vollständig übernommen wurden
                 MessageBox.Show(
-                    "Your previous notes from the desktop (App Files\\NexusSpace) were copied to\n\n" + chosen +
-                    "\n\n. The old folder on the desktop remains unchanged. Once everything is there, you can delete it.",
+                    Lang.T("Your previous notes from the desktop (App Files\\NexusSpace) were copied to\n\n", "Deine bisherigen Notizen vom Desktop (App Files\\NexusSpace) wurden nach\n\n") + chosen +
+                    Lang.T("\n\nThe old folder on the desktop stays unchanged. Once everything is there, you can delete it.", "\n\nkopiert. Der alte Ordner auf dem Desktop bleibt unverändert. Wenn alles da ist, kannst du ihn löschen."),
                     "NexusSpace", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             return chosen;
@@ -133,7 +133,7 @@ namespace NexusSpace
             }
             // Verknüpfungen/Junctions im Ordner: nicht automatisch löschen
             if (Directory.GetDirectories(LegacyRoot, "*", SearchOption.AllDirectories).Any(d => (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0))
-                missing.Add("(folder contains links to other folders)");
+                missing.Add(Lang.T("(folder contains links to other folders)", "(Ordner enthält Verknüpfungen auf andere Ordner)"));
             return missing;
         }
 
@@ -177,7 +177,7 @@ namespace NexusSpace
         {
             using (var fb = new FolderBrowserDialog())
             {
-                fb.Description = "Choose a folder for your NexusSpace notes. The subfolders Daten, Anhänge and Exporte will be created inside it.";
+                fb.Description = Lang.T("Choose a folder for your NexusSpace notes. The subfolders Daten, Anhänge and Exporte are created in it.", "Ordner für deine NexusSpace-Notizen wählen. Darin werden die Unterordner Daten, Anhänge und Exporte angelegt.");
                 fb.ShowNewFolderButton = true;
                 if (!string.IsNullOrEmpty(start) && Directory.Exists(start)) fb.SelectedPath = start;
                 if (fb.ShowDialog(owner) != DialogResult.OK || string.IsNullOrEmpty(fb.SelectedPath)) return null;
@@ -187,8 +187,10 @@ namespace NexusSpace
                     p = Path.Combine(p, "NexusSpace");
                 string cloud = CloudName(p);
                 if (cloud != null && MessageBox.Show(owner,
-                        "This folder seems to be synced with " + cloud + ". Your notes would then also be stored on this provider’s servers.\n\n" +
-                        "Tip: Turn on encryption in NexusSpace (Settings → Encryption).\n\nUse this folder anyway?",
+                        Lang.T("This folder seems to be synced with " + cloud + ". Your notes will then also be stored on that provider's servers.\n\n" +
+                        "Tip: turn on encryption in NexusSpace (Settings → Data → Encryption).\n\nUse this folder anyway?",
+                        "Dieser Ordner wird anscheinend mit " + cloud + " synchronisiert. Deine Notizen liegen dann auch auf den Servern dieses Anbieters.\n\n" +
+                        "Tipp: Schalte in NexusSpace die Verschlüsselung ein (Einstellungen → Daten → Verschlüsselung).\n\nTrotzdem diesen Ordner verwenden?"),
                         "NexusSpace", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                     return null;
                 return p;
@@ -200,7 +202,7 @@ namespace NexusSpace
             string result = null;
             using (var f = new Form())
             {
-                f.Text = "NexusSpace – Storage location";
+                f.Text = Lang.T("NexusSpace – Storage location", "NexusSpace – Speicherort");
                 f.FormBorderStyle = FormBorderStyle.FixedDialog;
                 f.MaximizeBox = false; f.MinimizeBox = false;
                 f.StartPosition = FormStartPosition.CenterScreen;
@@ -210,14 +212,14 @@ namespace NexusSpace
                 f.ForeColor = Color.FromArgb(235, 235, 240);
                 f.Font = new Font("Segoe UI", 10f);
 
-                var title = new Label { Text = "Where should your notes be stored?", AutoSize = false, Bounds = new Rectangle(20, 18, 480, 28), Font = new Font("Segoe UI Semibold", 12.5f) };
-                string info = "Recommended is your personal application folder (AppData):\n" + AppDataRoot +
-                              "\n\nThere, the notes are only accessible to your Windows user and not on the desktop. You can change the location later in the settings.";
-                if (HasData(LegacyRoot)) info += "\n\nYour previous notes from the desktop will be migrated automatically.";
+                var title = new Label { Text = Lang.T("Where should your notes be saved?", "Wo sollen deine Notizen gespeichert werden?"), AutoSize = false, Bounds = new Rectangle(20, 18, 480, 28), Font = new Font("Segoe UI Semibold", 12.5f) };
+                string info = Lang.T("Recommended is your personal program folder (AppData):\n", "Empfohlen ist dein persönlicher Programmordner (AppData):\n") + AppDataRoot +
+                              Lang.T("\n\nThere the notes are only available to your Windows user and are not on the desktop. You can change the location later in the settings.", "\n\nDort liegen die Notizen nur für deinen Windows-Benutzer und nicht auf dem Desktop. Du kannst den Ort später in den Einstellungen ändern.");
+                if (HasData(LegacyRoot)) info += Lang.T("\n\nYour previous notes from the desktop are taken over automatically.", "\n\nDeine bisherigen Notizen vom Desktop werden automatisch übernommen.");
                 var text = new Label { Text = info, AutoSize = false, Bounds = new Rectangle(20, 52, 480, 130), ForeColor = Color.FromArgb(180, 180, 190) };
 
-                var ok = new Button { Text = "AppData (recommended)", Bounds = new Rectangle(190, 196, 170, 34), FlatStyle = FlatStyle.System };
-                var other = new Button { Text = "Other folder …", Bounds = new Rectangle(370, 196, 130, 34), FlatStyle = FlatStyle.System };
+                var ok = new Button { Text = Lang.T("AppData (recommended)", "AppData (empfohlen)"), Bounds = new Rectangle(190, 196, 170, 34), FlatStyle = FlatStyle.System };
+                var other = new Button { Text = Lang.T("Other folder …", "Anderer Ordner …"), Bounds = new Rectangle(370, 196, 130, 34), FlatStyle = FlatStyle.System };
                 ok.Click += (s, e) => { result = AppDataRoot; f.DialogResult = DialogResult.OK; };
                 other.Click += (s, e) =>
                 {

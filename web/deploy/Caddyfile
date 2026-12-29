@@ -1,13 +1,13 @@
-# Self-host NexusSpace with Caddy (https automatically via Let's Encrypt)
+# NexusSpace selbst hosten mit Caddy (https automatisch über Let's Encrypt)
 #
-# 1. Copy the contents of web/ to /srv/nexusspace.
-# 2. Generate a password hash:   caddy hash-password
-# 3. Enter domain, NAME and HASH below (placeholders – deliberately no real credentials here), then:   sudo systemctl reload caddy
+# 1. Den Inhalt von web/ nach /srv/nexusspace kopieren.
+# 2. Passwort-Hash erzeugen:   caddy hash-password
+# 3. Unten Domain, NAME und HASH eintragen (Platzhalter – hier stehen bewusst keine echten Zugangsdaten), dann:   sudo systemctl reload caddy
 #
-# Home network only (no domain)? Write e.g. ":8080" instead of "notes.example.com".
-# Note: Without https, the browser blocks encryption (Web Crypto) – then only use it via localhost.
+# Nur im Heimnetz (ohne Domain)? Statt "notizen.example.de" z. B. ":8080" schreiben.
+# Achtung: Ohne https sperrt der Browser die Verschlüsselung (Web Crypto) – dann nur über localhost nutzen.
 
-notes.example.com {
+notizen.example.de {
 	root * /srv/nexusspace
 	file_server
 
@@ -24,7 +24,7 @@ notes.example.com {
 		Permissions-Policy "geolocation=(), microphone=(), payment=(), usb=()"
 		-Server
 	}
-	@nocache path /sw.js /index.html /
+	@nocache path /sw.js /index.html /de.html /
 	header @nocache Cache-Control no-cache
 	log {
 		output discard

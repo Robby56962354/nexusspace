@@ -1,7 +1,7 @@
 {
   "name": "NexusSpace",
   "short_name": "NexusSpace",
-  "description": "Whiteboard with notes, linked tasks and folders",
+  "description": "Whiteboard with notes, connected tasks and folders",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

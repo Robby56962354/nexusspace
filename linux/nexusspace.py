@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""NexusSpace for Linux (Arch, optional Hyprland) – counterpart of the Windows app.
+"""NexusSpace for Linux
 
-Starts a small local service (127.0.0.1 only) and opens NexusSpace as its own
-app window in Chromium/Chrome/Brave/Edge. The service handles what the .exe does on Windows:
-saving + backups, attachments, opening folders and the connection to Ollama.
-Python standard library only, no further packages needed.
+Starts a small local service (127.0.0.1 only) and opens NexusSpace in its own app window
+(Chromium, Chrome, Brave, Edge, Vivaldi; otherwise a tab in the default browser).
+Needs only the Python standard library.
 
-  nexusspace            open (if already running: bring the window to the front)
+  nexusspace            open (already running: bring the window to the front)
   nexusspace --toggle   show/hide as scratchpad (Hyprland, special:nexus)
-  nexusspace --class    shows how Hyprland names the window (for custom window rules)
+  nexusspace --class    show how Hyprland names the window (for your own window rules)
 """
 import base64, datetime, glob, hashlib, hmac, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.realpath(__file__))
-HTML = os.path.join(APP_DIR, 'NexusSpace.html')
 PORT = int(os.environ.get('NEXUS_PORT', '47811'))
 DATA = os.path.expanduser(os.environ.get('NEXUS_DATA', '~/NexusSpace'))
 DATEN, ANHAENGE, EXPORTE = (os.path.join(DATA, d) for d in ('Daten', 'Anhaenge', 'Exporte'))
@@ -23,6 +21,7 @@ BACKUPS = os.path.join(DATEN, 'Backups')
 STATE = os.path.join(os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share')), 'nexusspace')
 PROFILE = os.path.join(STATE, 'browser')
 DATAFILE = os.path.join(DATEN, 'nexusspace.json')
+LANG_FILE = os.path.join(STATE, 'lang')   # 'de' = Deutsch, sonst Englisch
 BACKUP_EVERY = 30 * 60
 BACKUP_KEEP = 40
 HYPR = bool(os.environ.get('HYPRLAND_INSTANCE_SIGNATURE')) and bool(shutil.which('hyprctl'))
@@ -32,12 +31,25 @@ SCRATCH = os.environ.get('NEXUS_SCRATCH', 'nexus')
 # Fensterklasse: --class=NexusSpace (X11), unter Wayland leitet Chromium sie aus der --app-Adresse ab
 # (feste Startdatei …/nexusspace/nexusspace-start.html bzw. früher http://127.0.0.1:PORT/)
 WIN_RE = re.compile(r'^(NexusSpace|nexusspace|.*127\.0\.0\.1__.*|.*nexusspace.start\.html.*)$')
-BROWSERS = ['chromium', 'google-chrome-stable', 'google-chrome', 'brave', 'brave-browser', 'microsoft-edge-stable',
-            'vivaldi-stable', 'vivaldi', 'thorium-browser', 'ungoogled-chromium']
+BROWSERS = ['chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome', 'brave', 'brave-browser', 'microsoft-edge-stable',
+            'microsoft-edge', 'vivaldi-stable', 'vivaldi', 'thorium-browser', 'ungoogled-chromium']
+FLATPAKS = ['org.chromium.Chromium', 'com.google.Chrome', 'com.brave.Browser', 'com.microsoft.Edge', 'io.github.ungoogled_software.ungoogled_chromium']
 
 os.umask(0o077)  # Notizen, Backups und Anhänge nur für deinen Benutzer lesbar
 for d in (DATEN, ANHAENGE, EXPORTE, BACKUPS, STATE):
     os.makedirs(d, exist_ok=True)
+
+
+def lang():
+    try:
+        with open(LANG_FILE, encoding='utf-8') as f:
+            return 'de' if f.read().strip() == 'de' else 'en'
+    except OSError:
+        return 'en'
+
+
+def T(en, de):
+    return de if lang() == 'de' else en
 
 
 def write_private(path, text):
@@ -72,6 +84,8 @@ def tighten(path):
 TOKEN = secrets.token_hex(32)
 TOKEN_FILE = os.path.join(STATE, 'token')
 QUIT = threading.Event()
+TICKETS = {}                    # Einmal-Codes für Browser, die die Startdatei nicht lesen dürfen (Flatpak, Snap, Standard-Browser)
+_seen = [time.monotonic()]      # letztes Lebenszeichen der Seite (nur für den Standard-Browser gebraucht)
 _save_lock = threading.Lock()
 _last_backup = [0.0]
 
@@ -202,7 +216,7 @@ def do_http(parts):
     url = parts[3] if len(parts) > 3 else ''
     body = parts[4] if len(parts) > 4 else ''
     if not re.match(r'^https?://', url):
-        return f'http\n{rid}\n0\nNur http/https erlaubt'
+        return f'http\n{rid}\n0\n' + T('Only http/https allowed', 'Nur http/https erlaubt')
     # Datenschutz: Notizen dürfen nur an Ollama auf diesem Rechner gehen
     u = urllib.parse.urlsplit(url)
     try:
@@ -212,7 +226,7 @@ def do_http(parts):
     # Datenschutz: nur Ollama auf diesem Rechner (Port 11434, Pfade unter /api/), keine Weiterleitungen
     if (u.hostname or '').lower() not in ('127.0.0.1', 'localhost', '::1') or port != 11434 \
             or not u.path.startswith('/api/') or '..' in u.path:
-        return f'http\n{rid}\n0\nOnly Ollama on this device is allowed (127.0.0.1:11434/api/…)'
+        return f'http\n{rid}\n0\n' + T('Only Ollama on this device is allowed (127.0.0.1:11434/api/…)', 'Nur Ollama auf diesem Gerät erlaubt (127.0.0.1:11434/api/…)')
     url = urllib.parse.urlunsplit(('http', f'127.0.0.1:{port}', u.path, u.query, ''))
     req = urllib.request.Request(url, method='POST' if method == 'POST' else 'GET',
                                  data=body.encode('utf-8') if method == 'POST' else None,
@@ -267,9 +281,9 @@ def handle(msg):
                 open_path(stored)
             else:
                 open_path(ANHAENGE)
-                notify('For security reasons, only the folder was opened: ' + os.path.basename(stored))
+                notify(T('For security reasons only the folder was opened: ', 'Aus Sicherheitsgründen nur den Ordner geöffnet: ') + os.path.basename(stored))
         else:
-            notify('Attachment not found – is it still in ' + ANHAENGE + '?')
+            notify(T('Attachment not found – is it still in ', 'Anhang nicht gefunden – liegt er noch in ') + ANHAENGE + '?')
     elif cmd == 'delatt':
         p = rest.split('\n', 1)
         if len(p) == 2:
@@ -277,6 +291,9 @@ def handle(msg):
                 os.remove(att_path(*p))
             except OSError:
                 pass
+    elif cmd == 'lang':
+        if rest.strip() in ('en', 'de'):
+            write_private(LANG_FILE, rest.strip())
     elif cmd == 'folder':
         open_path(DATEN)
     elif cmd == 'link':
@@ -288,14 +305,15 @@ def handle(msg):
             except OSError:
                 pass
         _last_backup[0] = 0.0
-        return 'toast\nOld backups deleted'
+        return 'toast\n' + T('Old backups deleted', 'Alte Backups gelöscht')
     elif cmd == 'quit':
         QUIT.set()
     return ''
 
 
-def page():
-    with open(HTML, encoding='utf-8') as f:
+def page(want):
+    name = 'NexusSpace.de.html' if want == 'de' else 'NexusSpace.html'   # Deutsch wird nur geladen, wenn gewählt
+    with open(os.path.join(APP_DIR, name), encoding='utf-8') as f:
         html = f.read()
     nonce = secrets.token_urlsafe(18)  # CSP: nur dieses Zusatzskript darf zusätzlich laufen
     shim = ('<script nonce="' + nonce + '">/* NexusSpace Linux-Brücke */(function(){var T=%s,L=[],pend=false;'
@@ -312,6 +330,7 @@ def page():
             'addEventListener:function(t,f){if(t==="message")L.push(f)},removeEventListener:function(){}};'
             'window.NEXUS_LINUX={data:%s,skin:%s,hyprland:%s};'
             'addEventListener("pagehide",function(){var ok=window.__nxLoaded;try{ok=ok||loaded}catch(e){}if(!ok)return;var s=window.nxSnap?window.nxSnap():JSON.stringify(doc());if(!s)return;try{navigator.sendBeacon("/bridge?t="+T,new Blob(["save\\n"+s]))}catch(e){}});'
+            'setInterval(function(){fetch("/alive?t="+T).catch(function(){})},20000);'
             '})();</script>') % (json.dumps(TOKEN), json.dumps(DATA), json.dumps(SKIN), json.dumps(HYPR))
     html = html.replace("script-src 'self'", f"script-src 'self' 'nonce-{nonce}'", 1)
     return html.replace('<head>', '<head>\n' + shim, 1).encode('utf-8')
@@ -339,10 +358,29 @@ class H(BaseHTTPRequestHandler):
             return self.send_error(403)
         path, _, query = self.path.partition('?')
         q = urllib.parse.parse_qs(query)
-        if path in ('/', '/NexusSpace.html'):
+        if path in ('/', '/NexusSpace.html', '/NexusSpace.de.html'):
             if not hmac.compare_digest(q.get('t', [''])[0], TOKEN):
                 return self.send_error(403)
-            return self._ok(page(), 'text/html; charset=utf-8')
+            want = q.get('lang', [''])[0]
+            return self._ok(page(want if want in ('en', 'de') else lang()), 'text/html; charset=utf-8')
+        if path == '/start':  # Einmal-Code gegen die Adresse mit Schlüssel tauschen (30 Sekunden gültig)
+            if TICKETS.pop(q.get('k', [''])[0], 0) < time.monotonic():
+                return self.send_error(403)
+            self.send_response(302)
+            self.send_header('Location', '/?t=' + TOKEN)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('Content-Length', '0')
+            return self.end_headers()
+        if path == '/ticket':  # nur für einen zweiten Aufruf, der den Schlüssel aus der privaten Datei kennt
+            if not hmac.compare_digest(self.headers.get('X-Nexus', ''), TOKEN):
+                return self.send_error(403)
+            return self._ok(new_ticket().encode())
+        if path == '/alive':
+            if not hmac.compare_digest(q.get('t', [''])[0], TOKEN):
+                return self.send_error(403)
+            _seen[0] = time.monotonic()
+            return self._ok()
         if path == '/ping':  # Nachweis für einen zweiten Aufruf: HMAC über eine Zufallszahl
             c = q.get('c', [''])[0]
             if not re.fullmatch(r'[0-9a-f]{32,128}', c):
@@ -370,19 +408,48 @@ class H(BaseHTTPRequestHandler):
         self._ok(out.encode('utf-8'))
 
 
+def new_ticket():
+    k = secrets.token_urlsafe(24)
+    TICKETS[k] = time.monotonic() + 30
+    return k
+
+
 def find_browser():
+    """(Befehl, Art): Art 'native', 'snap', 'flatpak' oder 'default' (Tab im Standard-Browser). None = nichts gefunden."""
     b = os.environ.get('NEXUS_BROWSER')
-    if b and shutil.which(b):
-        return shutil.which(b)
-    for name in BROWSERS:
-        if shutil.which(name):
-            return shutil.which(name)
+    for name in ([b] if b else []) + BROWSERS:
+        p = shutil.which(name)
+        if p:
+            # Ubuntu: chromium und chromium-browser starten das Snap; es darf nur in ~/snap/chromium schreiben
+            snap = '/snap/' in p or os.path.realpath(p) == '/usr/bin/snap' or \
+                (name.startswith('chromium') and os.path.exists('/snap/bin/chromium'))
+            return [p], 'snap' if snap else 'native'
+    if shutil.which('flatpak'):
+        for app in FLATPAKS:
+            if subprocess.run(['flatpak', 'info', app], capture_output=True).returncode == 0:
+                return ['flatpak', 'run', app], 'flatpak'
+    if shutil.which('xdg-open'):
+        return ['xdg-open'], 'default'
     return None
 
 
-def prepare_profile():
+def profile_dir(browser):
+    cmd, kind = browser
+    if kind == 'snap':
+        return os.path.expanduser('~/snap/chromium/common/nexusspace')
+    if kind == 'flatpak':
+        return os.path.expanduser(f'~/.var/app/{cmd[-1]}/data/nexusspace')
+    return PROFILE
+
+
+def start_address(browser, token, ticket):
+    """Native Browser lesen die private Startdatei, alle anderen bekommen einen Einmal-Code."""
+    return launch_url(token) if browser[1] == 'native' else f'http://127.0.0.1:{PORT}/start?k={ticket()}'
+
+
+def prepare_profile(profile):
     """Downloads/Exporte landen ohne Nachfrage in ~/NexusSpace/Exporte."""
-    pref = os.path.join(PROFILE, 'Default', 'Preferences')
+    pref = os.path.join(profile, 'Default', 'Preferences')
     if os.path.exists(pref):
         return
     os.makedirs(os.path.dirname(pref), exist_ok=True)
@@ -393,8 +460,11 @@ def prepare_profile():
 
 
 def browser_cmd(browser, url):
+    cmd, kind = browser
+    if kind == 'default':
+        return cmd + [url]
     flags = [
-        '--app=' + url, '--user-data-dir=' + PROFILE, '--class=NexusSpace', '--name=NexusSpace',
+        '--app=' + url, '--user-data-dir=' + profile_dir(browser), '--class=NexusSpace', '--name=NexusSpace',
         '--no-first-run', '--no-default-browser-check', '--password-store=basic', '--disable-sync',
         '--disable-features=Translate,MediaRouter,DialMediaRouteProvider',
         # flüssiges Zoomen/Verschieben über die GPU
@@ -409,7 +479,7 @@ def browser_cmd(browser, url):
         # Wayland (KDE/GNOME/Sway) und X11 automatisch
         flags += ['--ozone-platform-hint=auto', '--enable-features=WaylandWindowDecorations,TouchpadOverscrollHistoryNavigation',
                   '--start-maximized']
-    return [browser] + flags + os.environ.get('NEXUS_FLAGS', '').split()
+    return cmd + flags + os.environ.get('NEXUS_FLAGS', '').split()
 
 
 def running_token(port):
@@ -423,6 +493,12 @@ def running_token(port):
         return tok if hmac.compare_digest(answer, proof(tok, c)) else None
     except Exception:
         return None
+
+
+def remote_ticket(tok):
+    req = urllib.request.Request(f'http://127.0.0.1:{PORT}/ticket', headers={'X-Nexus': tok})
+    with urllib.request.urlopen(req, timeout=3) as r:
+        return r.read().decode('ascii')
 
 
 def special_shown(name):
@@ -456,7 +532,7 @@ def wait_window(sec=15):
 def toggle():
     """Scratchpad: NexusSpace auf special:nexus legen und ein-/ausblenden."""
     if not HYPR:
-        print('--toggle only works under Hyprland.', file=sys.stderr)
+        print(T('--toggle only works in Hyprland.', '--toggle funktioniert nur unter Hyprland.'), file=sys.stderr)
         return main()
     w = hypr_window()
     if not w:
@@ -474,10 +550,11 @@ def toggle():
 
 def show_class():
     if not HYPR:
-        return print('No Hyprland session found.')
+        return print(T('No Hyprland session found.', 'Keine Hyprland-Sitzung gefunden.'))
     w = hypr_window()
     if not w:
-        return print('NexusSpace window not found – start it first, then try again: nexusspace --class')
+        return print(T('NexusSpace window not found – start it first, then run again: nexusspace --class',
+                       'NexusSpace-Fenster nicht gefunden – erst starten, dann nochmal: nexusspace --class'))
     print(f"class:        {w.get('class')}\ninitialClass: {w.get('initialClass')}\ntitle:        {w.get('title')}\n"
           f"workspace:    {w.get('workspace', {}).get('name')}")
 
@@ -486,7 +563,8 @@ def main():
     browser = find_browser()
     nobrowser = os.environ.get('NEXUS_NOBROWSER') == '1'
     if not browser and not nobrowser:
-        notify('No Chromium browser found. Please install one:  sudo pacman -S chromium')
+        notify(T('No browser found. Please install Chromium with your package manager.',
+                 'Kein Browser gefunden. Bitte Chromium über die Paketverwaltung installieren.'))
         sys.exit(1)
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
@@ -496,20 +574,32 @@ def main():
             if focus_existing():
                 return
             if browser:
-                subprocess.Popen(browser_cmd(browser, launch_url(tok)), start_new_session=True)
+                subprocess.Popen(browser_cmd(browser, start_address(browser, tok, lambda: remote_ticket(tok))), start_new_session=True)
             return
-        notify(f'Port {PORT} is used by another program. Start nexusspace with NEXUS_PORT=<other port>.')
+        notify(T(f'Port {PORT} is used by another program. Start with NEXUS_PORT=<other port> nexusspace.',
+                 f'Port {PORT} ist von einem anderen Programm belegt. Mit NEXUS_PORT=<anderer Port> nexusspace starten.'))
         sys.exit(1)
     write_private(TOKEN_FILE, TOKEN)
     tighten(STATE)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f'NexusSpace is running at http://127.0.0.1:{PORT}/\nData: {DATA}', file=sys.stderr)
+    print(T('NexusSpace is running on', 'NexusSpace läuft auf') + f' http://127.0.0.1:{PORT}/\n' + T('Data: ', 'Daten: ') + DATA, file=sys.stderr)
     if nobrowser:
         QUIT.wait()
         srv.shutdown()
         return
-    prepare_profile()
-    proc = subprocess.Popen(browser_cmd(browser, launch_url(TOKEN)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if browser[1] == 'default':
+        # Tab im Standard-Browser: der Dienst endet mit „Beenden“ oder 5 Minuten nach dem Schließen des Tabs
+        notify(T('No Chromium found, opening in your default browser. With Chromium, NexusSpace gets its own window.',
+                 'Kein Chromium gefunden, NexusSpace öffnet im Standard-Browser. Mit Chromium bekommt es ein eigenes Fenster.'))
+        subprocess.Popen(browser_cmd(browser, start_address(browser, TOKEN, new_ticket)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _seen[0] = time.monotonic()
+        while not QUIT.wait(5) and time.monotonic() - _seen[0] < 300:
+            pass
+        time.sleep(0.5)
+        srv.shutdown()
+        return
+    prepare_profile(profile_dir(browser))
+    proc = subprocess.Popen(browser_cmd(browser, start_address(browser, TOKEN, new_ticket)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def watch():
         QUIT.wait()

@@ -1,0 +1,33 @@
+NexusSpace für Windows
+======================
+
+Installieren
+  1. "NexusSpace-<Version>-Windows-Setup.exe" doppelklicken (keine Administratorrechte nötig).
+     Ohne Installation: das portable ZIP entpacken und "NexusSpace.exe" starten.
+  2. Beim ersten Start fragt NexusSpace, wo deine Notizen liegen sollen.
+     Empfohlen: AppData (%APPDATA%\NexusSpace). Notizen aus älteren Versionen
+     (Desktop\App Files\NexusSpace) werden automatisch dorthin kopiert.
+
+  Windows zeigt evtl. eine SmartScreen-Warnung, weil das Programm nicht signiert ist
+  ("Weitere Informationen" > "Trotzdem ausführen").
+  Benötigt die Microsoft Edge WebView2-Runtime (bei Windows 11 vorhanden).
+
+Ordner (Standard)
+  %APPDATA%\NexusSpace\Daten\nexusspace.json   Notizen (+ Backups alle 30 Minuten in Daten\Backups)
+  %APPDATA%\NexusSpace\Anhänge\                Dateianhänge
+  %APPDATA%\NexusSpace\Exporte\                Standardordner beim Exportieren
+  Ändern: Einstellungen > Daten > "Speicherort ändern …"
+
+Verschlüsselung
+  Einstellungen > Daten > Verschlüsselung > Einschalten. Passwort selbst festlegen.
+  Ohne Passwort lassen sich die Notizen nicht wiederherstellen.
+
+KI mit Ollama (Testphase, optional)
+  Ollama von ollama.com installieren und starten, dann im Terminal:
+    ollama pull llama3.2:3b
+  NexusSpace sucht Ollama automatisch – nur auf diesem PC (127.0.0.1).
+
+Sprache: Einstellungen > Allgemein > Sprache (Englisch oder Deutsch).
+Deinstallieren: Windows-Einstellungen > Apps > NexusSpace. Deine Notizen bleiben erhalten.
+Beenden: oben rechts ⋯ > "NexusSpace beenden". Vollbild an/aus: F11.
+Datenschutz: siehe DATENSCHUTZ.md

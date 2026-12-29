@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NexusSpace
+GenericName=Whiteboard
+Comment=Notes, connected tasks and folders on an infinite whiteboard
+Comment[de]=Notizen, verbundene Aufgaben und Mappen auf einem unendlichen Whiteboard
+Exec=nexusspace
+Icon=nexusspace
+Terminal=false
+Categories=Office;
+Keywords=whiteboard;notes;tasks;mindmap;notizen;aufgaben;
+StartupWMClass=NexusSpace

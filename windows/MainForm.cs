@@ -52,10 +52,12 @@ namespace NexusSpace
             BackColor = Ink;
             try { Icon = new Icon(Path.Combine(appDir, "nexusspace.ico")); } catch { }
             StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None;   // die Skalierung übernimmt WebView2
+            MinimumSize = new Size(480, 480);
             wv.Dock = DockStyle.Fill;
             wv.DefaultBackgroundColor = Ink;
             Controls.Add(wv);
-            SetFull(true);
+            SetFull(false);   // Start als Fenster mit Titelleiste; Vollbild per F11 oder Einstellung
             Load += async (s, e) => await InitAsync();
         }
 
@@ -88,20 +90,70 @@ namespace NexusSpace
             catch { }
         }
 
+        private Rectangle lastBounds;
+        private bool lastMax = true, placed;
+
+        private bool IsFull { get { return FormBorderStyle == FormBorderStyle.None; } }
+
         private void SetFull(bool on)
         {
+            if (placed && on == IsFull) { Post("full\n" + (on ? "1" : "0")); return; }
+            // Start: Monitor mit dem Mauszeiger. Später: der Monitor, auf dem das Fenster liegt.
+            Screen scr = placed ? Screen.FromHandle(Handle) : Screen.FromPoint(Cursor.Position);
             if (on)
             {
+                lastMax = WindowState != FormWindowState.Normal;
+                lastBounds = lastMax ? RestoreBounds : Bounds;
                 WindowState = FormWindowState.Normal;
                 FormBorderStyle = FormBorderStyle.None;
-                Bounds = Screen.FromPoint(Cursor.Position).Bounds;
+                Bounds = scr.Bounds;
             }
             else
             {
+                // zurück zur vorigen Größe; beim ersten Mal 80 % des Monitors, mittig, egal ob quer oder hochkant
+                Rectangle a = scr.WorkingArea;
                 FormBorderStyle = FormBorderStyle.Sizable;
-                WindowState = FormWindowState.Maximized;
+                bool ok = lastBounds.Width >= MinimumSize.Width && a.IntersectsWith(lastBounds);
+                Bounds = ok ? lastBounds : new Rectangle(a.X + a.Width / 10, a.Y + a.Height / 10, a.Width * 8 / 10, a.Height * 8 / 10);
+                WindowState = lastMax ? FormWindowState.Maximized : FormWindowState.Normal;
             }
+            placed = true;
             Post("full\n" + (on ? "1" : "0"));
+        }
+
+        private const int WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        /// <summary>Monitor gedreht, umgesteckt oder andere Auflösung/Skalierung: Fenster neu einpassen.</summary>
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WM_DPICHANGED && FormBorderStyle != FormBorderStyle.None && WindowState == FormWindowState.Normal)
+            {
+                var r = (RECT)Marshal.PtrToStructure(m.LParam, typeof(RECT)); // von Windows vorgeschlagene Größe
+                Bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
+            if ((m.Msg == WM_DISPLAYCHANGE || m.Msg == WM_DPICHANGED) && IsHandleCreated && !IsDisposed)
+                BeginInvoke(new Action(Refit));
+        }
+
+        private void Refit()
+        {
+            if (IsDisposed || WindowState == FormWindowState.Minimized) return;
+            Screen scr = Screen.FromHandle(Handle);
+            if (FormBorderStyle == FormBorderStyle.None)
+            {
+                if (Bounds != scr.Bounds) Bounds = scr.Bounds;
+            }
+            else if (WindowState == FormWindowState.Normal && !Screen.AllScreens.Any(x => x.WorkingArea.IntersectsWith(Bounds)))
+            {
+                Rectangle a = scr.WorkingArea;  // Fenster lag auf einem Monitor, den es nicht mehr gibt
+                Bounds = new Rectangle(a.X + a.Width / 10, a.Y + a.Height / 10, a.Width * 8 / 10, a.Height * 8 / 10);
+            }
         }
 
         private void Post(string s)
@@ -147,6 +199,8 @@ namespace NexusSpace
                 await c.AddScriptToExecuteOnDocumentCreatedAsync("window.NEXUS_WIN={data:" + JsString(root) + "};");
 
                 c.WebMessageReceived += OnMessage;
+                // Nur für die eigene Seite: Kamera („Foto aufnehmen“) und Zwischenablage lesen („Einfügen“ im Menü).
+                // Mikrofon, alle anderen Rechte und fremde Seiten bleiben gesperrt.
                 c.PermissionRequested += (s, e) =>
                 {
                     bool ok = Ours(e.Uri) && (e.PermissionKind == CoreWebView2PermissionKind.Camera ||
@@ -158,11 +212,11 @@ namespace NexusSpace
                 c.NewWindowRequested += (s, e) => { e.Handled = true; External(e.Uri); };
                 c.WindowCloseRequested += (s, e) => Close();
                 c.DownloadStarting += OnDownload;
-                c.Navigate(Origin + "NexusSpace.html");
+                c.Navigate(Origin + (Lang.De ? "NexusSpace.de.html" : "NexusSpace.html"));
             }
             catch (Exception ex)
             {
-                MessageBox.Show("NexusSpace requires the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).\n\n" + ex.Message,
+                MessageBox.Show(Lang.T("NexusSpace needs the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).\n\n", "NexusSpace benötigt die Microsoft Edge WebView2-Runtime (bei Windows 11 vorinstalliert).\n\n") + ex.Message,
                     "NexusSpace", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Close();
             }
@@ -202,6 +256,7 @@ namespace NexusSpace
                 case "openatt": OpenAtt(arg); break;
                 case "delatt": DelAtt(arg); break;
                 case "folder": OpenFolder(); break;
+                case "lang": Lang.Set(arg.Trim()); break;
                 case "movedir": MoveDir(); break;
                 case "purgebackups": PurgeBackups(); break;
                 case "legacycheck": LegacyCheck(); break;
@@ -221,7 +276,7 @@ namespace NexusSpace
             try
             {
                 if (Storage.HasData(target) && MessageBox.Show(this,
-                        "The selected folder already contains NexusSpace notes. These would be used from now on, and your current notes would not be copied there.\n\nSwitch anyway?",
+                        Lang.T("The chosen folder already contains NexusSpace notes. They would be used from now on, and your current notes would not be copied there.\n\nSwitch anyway?", "Im gewählten Ordner liegen schon NexusSpace-Notizen. Diese würden ab jetzt verwendet und deine aktuellen Notizen nicht dorthin kopiert.\n\nTrotzdem wechseln?"),
                         "NexusSpace", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                     return;
                 bool copy = !Storage.HasData(target);
@@ -229,12 +284,12 @@ namespace NexusSpace
                 Storage.Remember(target);
                 SetRoot(target);
                 Post("windata\n" + root);
-                if (copy) Post("toast\nStorage location changed. The old folder is kept until you delete it yourself.");
-                else { Post("toast\nStorage location changed."); Post("load\n" + ReadData()); }
+                if (copy) Post("toast\n" + Lang.T("Storage location changed. The old folder stays until you delete it yourself.", "Speicherort geändert. Der alte Ordner bleibt erhalten, bis du ihn selbst löschst."));
+                else { Post("toast\n" + Lang.T("Storage location changed.", "Speicherort geändert.")); Post("load\n" + ReadData()); }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "The storage location could not be changed:\n" + ex.Message, "NexusSpace",
+                MessageBox.Show(this, Lang.T("The storage location could not be changed:\n", "Der Speicherort konnte nicht geändert werden:\n") + ex.Message, "NexusSpace",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -253,10 +308,10 @@ namespace NexusSpace
             {
                 string method = p.Length > 1 ? p[1] : "GET";
                 var uri = new Uri(p.Length > 2 ? p[2] : string.Empty);
-                if (uri.Scheme != "http" && uri.Scheme != "https") throw new Exception("Only http/https allowed");
+                if (uri.Scheme != "http" && uri.Scheme != "https") throw new Exception(Lang.T("Only http/https allowed", "Nur http/https erlaubt"));
                 // Datenschutz: Notizen dürfen nur an Ollama auf diesem Rechner gehen
                 if (!IsLoopback(uri) || uri.Port != 11434 || !uri.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal) || uri.AbsolutePath.Contains(".."))
-                    throw new Exception("Only Ollama on this device is allowed (127.0.0.1:11434/api/…)");
+                    throw new Exception(Lang.T("Only Ollama on this device is allowed (127.0.0.1:11434/api/…)", "Nur Ollama auf diesem Gerät erlaubt (127.0.0.1:11434/api/…)"));
                 if (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) uri = new UriBuilder(uri) { Host = "127.0.0.1" }.Uri;
                 var req = new HttpRequestMessage(method == "POST" ? HttpMethod.Post : HttpMethod.Get, uri);
                 if (method == "POST") req.Content = new StringContent(p.Length > 3 ? p[3] : string.Empty, Encoding.UTF8, "application/json");
@@ -279,10 +334,10 @@ namespace NexusSpace
         {
             // gleiche Regel wie die Prüfung in der App: [A-Za-z0-9_-]{1,64}
             if (string.IsNullOrEmpty(id) || id.Length > 64 || !id.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return null;
-            string n = name ?? "file";
+            string n = name ?? "datei";
             foreach (char bad in Path.GetInvalidFileNameChars()) n = n.Replace(bad, '_');
             n = n.Trim().Trim('.');
-            if (n.Length == 0) n = "file";
+            if (n.Length == 0) n = "datei";
             if (n.Length > 150) n = n.Substring(0, 150);
             string full = Path.GetFullPath(Path.Combine(attDir, id + "_" + n));
             return full.StartsWith(Path.GetFullPath(attDir), StringComparison.OrdinalIgnoreCase) ? full : null;
@@ -376,25 +431,26 @@ namespace NexusSpace
                 if (missing.Count > 0)
                 {
                     MessageBox.Show(this,
-                        "There is still an old, unencrypted copy of your notes on the desktop:\n\n" + legacy +
-                        "\n\nIt will NOT be deleted, because these " + missing.Count + " file(s) were not verifiably migrated to your current storage location:\n\n" +
+                        Lang.T("There is still an old, unencrypted copy of your notes on the desktop:\n\n", "Auf dem Desktop liegt noch eine alte, unverschlüsselte Kopie deiner Notizen:\n\n") + legacy +
+                        Lang.T("\n\nIt will NOT be deleted, because these " + missing.Count + " file(s) could not be confirmed in your current storage location:\n\n",
+                            "\n\nSie wird NICHT gelöscht, weil diese " + missing.Count + " Datei(en) nicht nachweislich in deinen aktuellen Speicherort übernommen wurden:\n\n") +
                         string.Join("\n", missing.Take(15)) + (missing.Count > 15 ? "\n…" : "") +
-                        "\n\nPlease check the folder and delete it yourself if needed.",
+                        Lang.T("\n\nPlease check the folder and delete it yourself if you no longer need it.", "\n\nBitte prüfe den Ordner und lösche ihn bei Bedarf selbst."),
                         "NexusSpace", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 string summary = string.Join("\n", all
-                    .GroupBy(r => r.Contains("\\") ? r.Substring(0, r.IndexOf('\\')) : "(main folder)")
-                    .Select(g => "  " + g.Key + ": " + g.Count() + " file(s)"));
+                    .GroupBy(r => r.Contains("\\") ? r.Substring(0, r.IndexOf('\\')) : Lang.T("(main folder)", "(Hauptordner)"))
+                    .Select(g => "  " + g.Key + ": " + g.Count() + Lang.T(" file(s)", " Datei(en)")));
                 if (MessageBox.Show(this,
-                        "There is still an old, unencrypted copy of your notes on the desktop. All files are verifiably present in your current storage location.\n\n" +
-                        "Folder: " + legacy + "\n" + all.Count + " files, " + (bytes / 1024.0 / 1024.0).ToString("0.0") + " MB:\n" + summary +
-                        "\n\nMove this folder to the recycle bin?", "NexusSpace",
+                        Lang.T("There is still an old, unencrypted copy of your notes on the desktop. All files are confirmed to be in your current storage location.\n\n", "Auf dem Desktop liegt noch eine alte, unverschlüsselte Kopie deiner Notizen. Alle Dateien sind nachweislich in deinem aktuellen Speicherort vorhanden.\n\n") +
+                        Lang.T("Folder: ", "Ordner: ") + legacy + "\n" + all.Count + Lang.T(" files, ", " Dateien, ") + (bytes / 1024.0 / 1024.0).ToString("0.0") + " MB:\n" + summary +
+                        Lang.T("\n\nMove this folder to the recycle bin?", "\n\nDiesen Ordner in den Papierkorb verschieben?"), "NexusSpace",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                 RecycleDirectory(legacy);
-                Post(Directory.Exists(legacy) ? "toast\nOld desktop copy was not deleted" : "toast\nOld desktop copy removed");
+                Post("toast\n" + (Directory.Exists(legacy) ? Lang.T("Old desktop copy was not deleted", "Alte Desktop-Kopie wurde nicht gelöscht") : Lang.T("Old desktop copy removed", "Alte Desktop-Kopie entfernt")));
             }
-            catch (Exception ex) { Post("toast\nNot deleted: " + ex.Message); }
+            catch (Exception ex) { Post("toast\n" + Lang.T("Not deleted: ", "Nicht gelöscht: ") + ex.Message); }
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -438,7 +494,7 @@ namespace NexusSpace
                     foreach (string f in Directory.GetFiles(BackupDir, "*.json"))
                         try { File.Delete(f); } catch { }
                 lastBackup = DateTime.MinValue; // nächstes Speichern legt sofort ein neues (verschlüsseltes) Backup an
-                Post("toast\nOld backups deleted");
+                Post("toast\n" + Lang.T("Old backups deleted", "Alte Backups gelöscht"));
             }
             catch { }
         }
@@ -452,7 +508,7 @@ namespace NexusSpace
                 Directory.CreateDirectory(exportDir);
                 using (var dlg = new SaveFileDialog
                 {
-                    Title = "NexusSpace – Save",
+                    Title = Lang.T("NexusSpace – Save", "NexusSpace – Speichern"),
                     FileName = Path.GetFileName(e.ResultFilePath),
                     InitialDirectory = exportDir
                 })

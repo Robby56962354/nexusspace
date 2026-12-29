@@ -1,63 +1,73 @@
 # Privacy and data security
 
-As of version 1.6.8
+**English** · [Deutsch](DATENSCHUTZ.md)
+
+As of version 1.7.0 Alpha
 
 ## What NexusSpace does **not** do
 
 - No accounts, no third-party sign-in, no ads, no telemetry, no crash reports.
-- No fonts, scripts or images from the internet. Everything is contained in the app file.
-- The app itself does not connect to the internet. The optional AI via Ollama is only allowed to reach **your own computer** (`127.0.0.1` / `localhost`, port 11434). Other addresses are rejected.
+- No fonts, scripts or images from the internet. Everything is inside the app file.
+- The app itself does not connect to the internet. The optional AI through Ollama is **only allowed to your own computer** (`127.0.0.1` / `localhost`, port 11434). Other addresses are rejected.
 
-Exceptions where data does go over the network:
-- **Links** in notes (only `http`, `https`, `mailto`) open in your normal browser or mail program when clicked. From then on, their rules apply.
-- The **web version** loads the app from the server where you host it (on first visit and for updates via the service worker `sw.js`). Notes are not transferred in the process.
-- `linux/install.sh --ollama` downloads Ollama and the AI model from the internet (only if you choose this option).
+Cases where data does travel over the network:
+- **Links** in notes (only `http`, `https`, `mailto`) open in your normal browser or mail program when you click them. From there, their rules apply.
+- The **web version** loads the app from the server you host it on (on the first visit and for updates through the service worker `sw.js`). No notes are transferred.
+- If the WebView2 Runtime is missing on Windows, the installer offers to open Microsoft’s download page.
+- `linux/install.sh --ollama` downloads Ollama and the AI model from the internet (only if you use this option).
+- **Report a problem:** when you prepare a report in the app yourself and continue, the app opens GitHub in your browser with the text you entered (GitHub receives it when the page opens). Version, operating system, browser, look and window size are added only if the option for it is on; you see them beforehand and can switch them off. Very long texts are copied to the clipboard instead, for you to paste. Nothing is published until you submit the report on GitHub. The draft stays in the browser storage of the app (`nx-bug`).
+
+## Camera and clipboard
+
+- **Camera:** used only when you open “Take photo”. The picture stays on your device; the camera is switched off when you close the window. The app never asks for the microphone.
+- **Clipboard:** read only when you paste (Ctrl+V or “Paste” in the menu), written when you copy.
+- In the **Windows app**, camera and reading the clipboard are allowed for NexusSpace's own page without another question. All other permissions, including the microphone, and all other pages are blocked. In the Linux and web versions your browser asks for permission.
 
 ## Where your data is stored
 
 | System | Notes + backups | Attachments | Other |
 |---|---|---|---|
-| Windows | chosen folder, default `%APPDATA%\NexusSpace\Daten` | `…\NexusSpace\Anhänge` | app browser storage in `%LOCALAPPDATA%\NexusSpace\WebView2`, storage location in `%APPDATA%\NexusSpace\speicherort.txt` |
+| Windows | chosen folder, default `%APPDATA%\NexusSpace\Daten` | `…\NexusSpace\Anhänge` | browser storage of the app in `%LOCALAPPDATA%\NexusSpace\WebView2`, storage location and language in `%APPDATA%\NexusSpace` (`speicherort.txt`, `lang.txt`) |
 | Linux | `~/NexusSpace/Daten` (change with `NEXUS_DATA`) | `~/NexusSpace/Anhaenge` | browser profile in `~/.local/share/nexusspace/browser`, access key in `~/.local/share/nexusspace` |
-| Web | in the browser (localStorage, IndexedDB) of the respective device | in the browser (IndexedDB) | The server only delivers the app and stores no notes. |
+| Web | in the browser (localStorage, IndexedDB) of each device | in the browser (IndexedDB) | The server only delivers the app and stores no notes. |
 
-On all systems the app also uses its browser storage: localStorage (notes, settings, custom background image `nx-bg-img`) and IndexedDB (attachments as `att:<id>`, backups with metadata such as number of notes/pages and a checksum).
+On all systems the app also uses its browser storage: localStorage (notes, settings, own background image `nx-bg-img`) and IndexedDB (attachments as `att:<id>`, backups with figures such as number of notes/pages and checksum).
 
-On Linux, the launcher sets the permissions in `~/.local/share/nexusspace` to 700 (folders) and 600 (files) on every start, so only your user can read them. New note and attachment files are also created with 600.
+On Linux the launcher sets the permissions in `~/.local/share/nexusspace` to 700 (folders) and 600 (files) at every start, so only your user can read them. New note and attachment files are also created with 600.
 
-**Cloud folders:** If the storage location (or a `.nx` file) is in a synced folder such as OneDrive, iCloud, Dropbox, Google Drive or Nextcloud, the notes are also stored with that provider. Windows points this out when you select a known cloud folder. If you don't want this, choose a local folder or turn on encryption.
+**Cloud folders:** if the storage location (or a `.nx` file) is inside a synced folder such as OneDrive, iCloud, Dropbox, Google Drive or Nextcloud, the notes are also stored with that provider. Windows warns you when you choose a known cloud folder. If you do not want this, choose a local folder or turn on encryption.
 
 ## Encryption (optional)
 
-Settings → Encryption → Turn on. You choose the password yourself (at least 8 characters).
+Settings → Data → Encryption → Turn on. You choose the password (at least 8 characters).
 
-- Method: AES-GCM with 256 bits, key derived from the password with PBKDF2-SHA256, 600,000 iterations and a random salt. Implemented with the Web Crypto API of the browser or WebView2.
-- Encrypted: the notes file, all new backups (content), the notes in browser storage (localStorage), `.nx` files (including the attachments they contain) and the JSON export.
-- The password is **never stored anywhere**. NexusSpace asks for it at startup. **Forgotten password = data lost.**
-- When you turn encryption on, the backups inside the program are re-encrypted. You can have old backup files in the data folder deleted at the same time.
+- Method: AES-GCM with 256 bits, key derived from the password with PBKDF2-SHA256, 600,000 iterations and a random salt. Uses the Web Crypto interface of the browser or WebView2.
+- Encrypted: the notes file, all new backups (content), the notes in browser storage (localStorage), `.nx` files (including attachments inside them) and the JSON export.
+- The password is **not stored anywhere**. NexusSpace asks for it at start. **Forgotten password = lost data.**
+- When you turn it on, the backups inside the app are encrypted again. You can have old backup files in the data folder deleted.
 
 Not encrypted:
-- **Attachments** as individual files in the `Anhänge` folder and in browser storage (IndexedDB, `att:<id>`). They are meant to be opened with normal programs.
-- A custom **background image** (localStorage, `nx-bg-img`).
-- **Backup metadata** (time, number of notes/pages, checksum) in IndexedDB – not the content.
-- Exports as PDF, PNG or Markdown (you create these deliberately to share them).
-- Settings (skin, Ollama address, etc.).
-- Copies created before encryption was turned on (e.g. older exports or copies in a cloud).
+- **Attachments** as single files in the folder `Anhänge` and in browser storage (IndexedDB, `att:<id>`), so normal programs can open them.
+- Your own **background image** (localStorage, `nx-bg-img`).
+- **Backup figures** (time, number of notes/pages, checksum) in IndexedDB – not the content.
+- Exports as PDF, PNG or Markdown (you create these to share them).
+- Settings (look, Ollama address and so on).
+- Copies made before you turned it on (for example older exports or cloud copies).
 
 While NexusSpace is running, the notes are of course unencrypted in memory.
 
 ## Web version on your own server
 
 - The page itself is static. Anyone who knows the address can open the app, but only sees **their own** (empty) data in their own browser.
-- To restrict access, set up a username and password on the server (examples in `web/deploy/`).
-- The host can technically see IP addresses and access times. The example configurations disable or discard access logs.
-- In the browser, encryption only works over `https://` or `localhost`.
-- If you run the web version publicly for others, you usually need your own privacy policy and possibly a legal notice/imprint (see `web/README.md`).
+- To limit access, set up name + password on the server (examples in `web/deploy/`).
+- The host technically sees IP addresses and access times. The example configurations turn access logs off or discard them.
+- Encryption in the browser only works over `https://` or `localhost`.
+- If you run the web version publicly for others, you usually need your own privacy policy (see `web/README.md`).
 
 ## Linux service
 
-The launcher `nexusspace.py` opens a small service **on 127.0.0.1 only**. Every request needs a random key that is generated anew on every start (file readable only by your user, not visible in the process list). Foreign host names are rejected. Attachments are only opened directly if their file type is on an allowlist (images, PDF, text, Office, audio/video). Attachment file names are sanitized so that nothing can be written outside the attachment folder.
+The launcher `nexusspace.py` opens a small service **on 127.0.0.1 only**. Every request needs a random key that is created anew at each start (file readable by your user only, not visible in the process list). Browsers that may not read this file (Flatpak, Snap, default browser) get a one-time code instead, valid once and for at most 30 seconds. Foreign host names are rejected. Attachments are only opened directly if their file type is on an allow list (images, PDF, text, Office, audio/video). File names of attachments are cleaned so nothing can be written outside the attachments folder.
 
-## Reporting issues
+## Report a problem
 
 See [SECURITY.md](SECURITY.md).

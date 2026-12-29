@@ -1,34 +1,78 @@
 # Changelog
 
+## 1.7.0 Alpha
+- **New logo and default look “Spectrum”:** black and calm, red to blue as accent. Obsidian glass, Paper and HUD are still available.
+- **Six painted backgrounds:** Glow (default), Contours, Horizon, Silk, Waves and Galaxy. Each is drawn once and uses no power afterwards. The starry sky is optional in the new look and much lighter than before.
+- **Connections** without arrowheads: a beam of light runs along the line and shows its direction. Lines stay behind the boxes. At most six beams move at once.
+- **One small bar** at the note instead of two: color, font, heading and “…”. While writing it shows only the text tools.
+- **Tidy top bar:** only the page, search, settings and “…”. Undo and redo moved next to the zoom, file and archive into “…”. A colored dot shows whether your .nx file is saved.
+- **Overview** follows the pointer in every frame, keeps its scale while dragging and glides to the place you click.
+- **Categories:** click anywhere inside to select the whole category, then drag it from anywhere.
+- **Connect tool:** the line hangs on the pointer from the first click until you click the target. Works between notes, folders and categories, including a category and a note inside it.
+- **Same grip everywhere:** six dots on every bar and the overview; hovering highlights them and says “Move”.
+- **Settings in the top bar:** a gear next to “…”, or Ctrl+comma.
+- **Folders on the board:** a stack of sheets in the folder's colour with a preview of the text. After a restart they no longer fall back to the old grey look.
+- **Fixed:** text typed into a note right after undo was lost on the next start. Lines sat next to the note after undo. Ctrl+Z stopped working on the board after closing a folder.
+- **Kept from the last 1.6.8 update:** damaged copies and saved originals in the browser storage are encrypted too and offered for deletion. The “Storage full” warning stays until you click it. An extra `nxenc` field no longer locks the app. Windows: a file only counts as moved if it exists in the current location, and Windows asks before deleting the old desktop copy for good.
+- **Licenses and privacy:** full notices for every part of the AppImage runtime, privacy texts now cover “Report a problem”, camera and clipboard, and `install.sh` installs them next to the app.
+- **Tiles per category:** the button at the top right of a category puts its notes side by side without gaps, like windows in Hyprland. Off by default; switching it off brings the old positions back. While it is off nothing is arranged for you: notes stay exactly where you drop them, even across the edge or on top of each other. Drag the gap between two columns to change the split, double-click it to make them equal; headings divide sections.
+- **Resize at every corner** of notes and categories; size and position are in the right-click menu, too.
+- **Lines meet the middle of a side**, exactly where the connection dots sit. Of the 16 pairs of side midpoints the shortest one wins, recalculated whenever something moves. Lines between items of the same category are not drawn; they return when one of them is moved out.
+- **Logo as a handle:** drag it to move the toolbar, or place the logo freely while the bars are hidden.
+- **New editor for folders:** write formatted text directly, like in a word processor. Paragraph styles, font size, colors, highlighter, underline, alignment, nested lists, checklists, tables (pick a size, add and remove rows and columns), pictures (button, paste or drop), links, note boxes, page breaks. “/” opens an insert menu, Markdown shortcuts such as `# ` or `**bold**` work while typing. Find and replace, outline, zoom, word count and reading time, own undo steps, light or dark paper, font and line spacing per folder. Everything is still stored as Markdown; paragraphs you do not touch stay exactly as they were. “Show Markdown” brings back the source view.
+- **Tour for new people:** seven short steps on the board, then “What's new” and “What else there is” to try out. Always available under “…”.
+- **Report a problem** under “…”: write the text in the app, GitHub opens with it filled in. Only version, system and look are attached, and you can switch that off.
+- Categories that grow push their neighbours aside instead of covering them.
+- **Corners by formula**: concentric radii (outer = inner + padding) and a continuous superellipse curve instead of a plain arc (Spectrum and Obsidian; browsers without `corner-shape` keep the arc).
+- Line next to the logo: same distance to the logo and to the first button.
+- Background is darker by default and has a brightness slider in the settings (0–100 %).
+- **Selection** with a fine gradient outline and soft glow.
+- **Sharper boxes:** stronger borders, board aligned to whole screen pixels, and the Inter font is included so text looks the same on every computer.
+- **Menus** in glass with line icons instead of emojis, also in search, folders and toolbars.
+- **Logo** turns while the pointer is on it and has a short click animation. A gap and a fine gradient line separate it from the tools.
+- **Much smoother:** large boards move without stutter, and an idle app needs far less power. Twinkling stars are now off by default and can be turned on.
+- **Starts as a window** with minimize, maximize and close at the top right. F11 or the setting switches to full screen. On Linux desktops without title bars the app shows its own buttons.
+- **Setup on first start:** choose language, look, effects and tools; optional example board with three tips.
+- **Speed check** (Settings → Performance): turns each effect off briefly and names the main cause of lag on your computer. A hint appears if moving the board gets slow.
+- **Tidy toolbar:** six main tools, everything else under “More”. Settings are sorted into tabs.
+- **New tool “Connect”** (Q): click one item, then another.
+- **English is the main language.** German is its own file and is only loaded when you select it.
+- **Windows installer** (per user, no administrator rights, with uninstaller; notes are kept). Replaces `Installieren.bat`. The ZIP is now portable.
+- **AppImage** for all Linux distributions. The launcher also finds Chromium as Flatpak or Snap and falls back to your default browser.
+
+Entries up to 1.6.9 are in German.
+
+## 1.6.9
+- Leisten passen sich jedem Monitorformat an (quer, hochkant, ultrabreit, quadratisch, flach, kleine Fenster): Werkzeuge in mehreren Spalten, obere Leiste kompakter oder umgebrochen, Auswahlleiste und Übersicht weichen aus.
+- Monitor drehen, wechseln oder Fenstergröße ändern: Die Mitte des Boards bleibt in der Mitte, auch beim nächsten Start auf einem anderen Monitor.
+- Neue Einstellung „Größe der Bedienung“ (Automatisch, Klein, Normal, Groß, Sehr groß).
+- Windows: Vollbild passt sich beim Drehen oder Umstecken des Monitors neu an, scharfe Darstellung bei unterschiedlicher Skalierung je Monitor, sinnvolle Fenstergröße beim Verkleinern.
+
 ## 1.6.8
-- Optional encryption with your own password (AES-256-GCM, PBKDF2) for notes, backups, browser storage, `.nx` files and JSON export.
-- Windows: asks for the storage location on first start, default `%APPDATA%\NexusSpace`. Existing data from the desktop is copied over. The storage location can be changed later in the settings; warning for OneDrive.
-- Ollama is only allowed on your own computer (checked by the app, the Windows program and the Linux service). Ollama is detected automatically.
-- Obsidian Glass is the default look again; the storage tip no longer covers the top bar.
-- Linux: Hyprland setup is now optional (`./install.sh --hyprland`), files are readable only by your own user.
-- Windows program as source code in the repository (C#, .NET Framework 4.6.2, WebView2).
-- Web version with examples for Netlify, Caddy and nginx including access protection.
+- Optionale Verschlüsselung mit eigenem Passwort (AES-256-GCM, PBKDF2) für Notizen, Backups, Browser-Speicher, `.nx`-Dateien und JSON-Export.
+- Windows: Speicherort wird beim ersten Start abgefragt, Standard `%APPDATA%\NexusSpace`. Bisherige Daten vom Desktop werden kopiert. Speicherort später in den Einstellungen änderbar, Warnung bei OneDrive.
+- Ollama nur noch auf dem eigenen Rechner erlaubt (App, Windows-Programm und Linux-Dienst prüfen das). Ollama wird automatisch gesucht.
+- Obsidian-Glas ist wieder der Standard-Look; der Speicher-Tipp verdeckt die obere Leiste nicht mehr.
+- Linux: Hyprland-Einrichtung jetzt optional (`./install.sh --hyprland`), Dateien nur für den eigenen Benutzer lesbar.
+- Windows-Programm als Quellcode im Repository (C#, .NET Framework 4.6.2, WebView2).
+- Web-Version mit Beispielen für Netlify, Caddy und nginx inkl. Zugangsschutz.
 
-### Security review (before publication)
-- Imports and loaded files are checked before they are applied (types, IDs, colors, numbers). All values from files are safely escaped when displayed. An import no longer applies settings; a backup is created automatically beforehand.
-- Attachments are only opened directly if their file type is on an allowlist (Windows, Linux). Only attachments that a note actually uses are stored.
-- Links only open `http`, `https` and `mailto`, without access to the app (`noopener`).
-- Content Security Policy without `unsafe-inline` for scripts (hashes, plus a nonce on Linux).
-- Linux: new access key on every start, no longer visible in the process list; check whether NexusSpace is really running on the port; host check for all requests; permissions 700/600 at startup.
-- Ollama bridge (Windows, Linux): only port 11434 and `/api/`, no redirects, no proxy.
-- Storage errors are shown instead of being swallowed. Unreadable data at startup is kept instead of being overwritten.
-- When encryption is turned on: option to delete old unencrypted backups (and on Windows the old desktop copy).
-- Windows: warning for all known cloud folders. `Install.bat` only copies the program files.
-- Linux: `install.sh` with `umask 077`, packages only after confirmation.
-- Web examples (Netlify, Caddy, nginx): security headers including CSP `frame-ancestors 'none'` on all pages.
-- Build: Actions pinned to fixed commits, NuGet lock file, `SHA256SUMS.txt` for every release.
-- Documentation: complete information on what remains unencrypted and when network connections do occur; full OFL license text for Rajdhani.
+### Sicherheitsprüfung (vor der Veröffentlichung)
+- Import und geladene Dateien werden vor der Übernahme geprüft (Typen, IDs, Farben, Zahlen). Alle Werte aus Dateien werden beim Anzeigen sicher maskiert. Ein Import übernimmt keine Einstellungen mehr; vorher wird automatisch ein Backup angelegt.
+- Anhänge werden nur direkt geöffnet, wenn der Dateityp auf einer Erlaubtliste steht (Windows, Linux). Nur Anhänge, die eine Notiz wirklich verwendet, werden gespeichert.
+- Links öffnen nur noch `http`, `https` und `mailto`, ohne Zugriff auf die App (`noopener`).
+- Content-Security-Policy ohne `unsafe-inline` für Skripte (Prüfsummen, unter Linux zusätzlich Nonce).
+- Linux: neuer Zugangsschlüssel bei jedem Start, nicht mehr in der Prozessliste; Prüfung, ob wirklich NexusSpace auf dem Port läuft; Host-Prüfung bei allen Anfragen; Rechte 700/600 beim Start.
+- Ollama-Brücke (Windows, Linux): nur Port 11434 und `/api/`, keine Weiterleitungen, kein Proxy.
+- Speicherfehler werden angezeigt statt verschluckt. Unlesbare Daten beim Start werden aufgehoben statt überschrieben.
+- Beim Einschalten der Verschlüsselung: Angebot, alte unverschlüsselte Backups (und unter Windows die alte Desktop-Kopie) zu löschen.
+- Windows: Warnung bei allen bekannten Cloud-Ordnern. `Installieren.bat` kopiert nur die Programmdateien.
+- Linux: `install.sh` mit `umask 077`, Pakete nur nach Bestätigung.
+- Web-Beispiele (Netlify, Caddy, nginx): Sicherheits-Header inkl. CSP `frame-ancestors 'none'` auf allen Seiten.
+- Build: Actions auf feste Commits, NuGet-Lock-Datei, `SHA256SUMS.txt` zu jedem Release.
+- Dokumentation: vollständige Angaben, was unverschlüsselt bleibt und wann doch Netzverbindungen entstehen; vollständiger OFL-Lizenztext für Rajdhani.
 
-### Follow-up fixes
-- Content is never truncated anymore when loading/importing (text, HTML, folders, strokes, attachments, links). Unknown fields are kept. If invalid entries are skipped, the app warns and saves the unchanged original. JSON export warns if attachments over 60 MB do not fit.
-- Windows: the old desktop copy is only offered for removal if every file is verifiably present in the new storage location, and is then moved to the recycle bin. Never if the storage location is inside the old folder. Migration now also copies `Exporte`. Attachment IDs as in the app (`A–Z a–z 0–9 _ -`).
-- Linux/Hyprland: fixed start file so the window rule works under Wayland (verified: app ID `chrome-…nexusspace-start.html-Default`).
-- Windows: a file only counts as migrated if it exists in the current storage location. If Windows cannot move the old desktop copy to the recycle bin, it asks before deleting it permanently.
-- Saved originals in browser storage are encrypted as well when encryption is turned on, and the app offers to delete them.
-- An extra `nxenc` field in a file no longer locks the app.
-- The “Storage full” warning stays visible until you tap it.
+### Nachbesserung
+- Inhalte werden beim Laden/Import nie mehr gekürzt (Text, HTML, Mappen, Striche, Anhänge, Verknüpfungen). Unbekannte Felder bleiben erhalten. Werden ungültige Einträge übersprungen, warnt die App und sichert das unveränderte Original. JSON-Export warnt, wenn Anhänge über 60 MB nicht hineinpassen.
+- Windows: Alte Desktop-Kopie wird nur noch angeboten, wenn jede Datei nachweislich im neuen Speicherort liegt, und dann in den Papierkorb verschoben. Nie, wenn der Speicherort im alten Ordner liegt. Übernahme kopiert jetzt auch `Exporte`. Anhang-IDs wie in der App (`A–Z a–z 0–9 _ -`).
+- Linux/Hyprland: feste Startdatei, damit die Fensterregel unter Wayland greift (geprüft: App-ID `chrome-…nexusspace-start.html-Default`).

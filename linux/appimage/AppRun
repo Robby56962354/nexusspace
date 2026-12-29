@@ -1,0 +1,10 @@
+#!/bin/sh
+# NexusSpace AppImage: starts the launcher with the Python 3 of the system
+HERE="$(dirname "$(readlink -f "$0")")"
+if ! command -v python3 >/dev/null 2>&1; then
+  MSG="NexusSpace needs Python 3. Please install the package python3 with your package manager."
+  echo "$MSG" >&2
+  { command -v notify-send >/dev/null 2>&1 && notify-send NexusSpace "$MSG"; } || { command -v xmessage >/dev/null 2>&1 && xmessage "$MSG"; }
+  exit 1
+fi
+exec python3 -I -B "$HERE/usr/share/nexusspace/nexusspace.py" "$@"
