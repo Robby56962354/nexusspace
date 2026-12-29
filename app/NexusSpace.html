@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-7SivzCu/fqOdvejIAyfBQsmNn17Uq0be6m/YmQ6Pa9M=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-IlWpw7B7MMsZqTj7jjagXLXWVVJhUExA2JyRSC8Hkno=' 'sha256-gtkqtDDPc6USvgKtFwy0iF2HPt71+lvTMQPx5oaNN/w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3708,7 +3708,7 @@ async function encRewrite(){
   if(!NATIVE&&FS.h&&confirm('The chosen storage folder still contains unencrypted backups (folder “Backups”). Delete them now?')){
     try{const d=await FS.h.getDirectoryHandle('Backups'); for await(const [n] of d.entries()) if(/^nexusspace-.*\.json$/.test(n)) await d.removeEntry(n); FS.lastBk=0; await fsWrite(); toast('Old backups deleted');}catch(e){}
   }
-  alert('Encryption is on.\n\nNot encrypted: attachments (as files and in the browser storage), settings, backup figures (number of notes/pages), PDF, PNG and Markdown exports, your own background image, and copies made earlier (for example older exports, cloud copies or damaged files kept in the data folder as “nexusspace-beschaedigt-…”). Please delete these yourself if needed.');
+  alert('Encryption is on.\n\nNot encrypted: attachments (as files and in the browser storage), settings, backup figures (number of notes/pages), PDF, PNG and Markdown exports, your own background image, and copies made earlier (for example older exports, cloud copies or files kept in the data folder as “nexusspace-beschaedigt-…” or “nexusspace-vorher-…”). Please delete these yourself if needed.');
   if(window.NEXUS_WIN&&NATIVE) NATIVE.postMessage('legacycheck');
 }
 async function encSet(){

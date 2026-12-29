@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-3IqA+fo3BnspHNuQzbNXYK7pR+7sGEP30MIn2CnmCpE=' 'sha256-r0Bbqj5VKp9cbAFnEriVHkerkPS4M3p3YKTFN86xUWo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-06B8CTrr+wA85LYaSh5pOoVQWNXWbR5HfVfbaV06zks=' 'sha256-r0Bbqj5VKp9cbAFnEriVHkerkPS4M3p3YKTFN86xUWo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3708,7 +3708,7 @@ async function encRewrite(){
   if(!NATIVE&&FS.h&&confirm('Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?')){
     try{const d=await FS.h.getDirectoryHandle('Backups'); for await(const [n] of d.entries()) if(/^nexusspace-.*\.json$/.test(n)) await d.removeEntry(n); FS.lastBk=0; await fsWrite(); toast('Alte Backups gelöscht');}catch(e){}
   }
-  alert('Verschlüsselung ist an.\n\nNicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte, Cloud-Kopien oder beschädigte Dateien, die als „nexusspace-beschaedigt-…“ im Datenordner liegen). Diese bitte bei Bedarf selbst löschen.');
+  alert('Verschlüsselung ist an.\n\nNicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte, Cloud-Kopien oder beschädigte Dateien, die als „nexusspace-beschaedigt-…“ oder „nexusspace-vorher-…“ im Datenordner liegen). Diese bitte bei Bedarf selbst löschen.');
   if(window.NEXUS_WIN&&NATIVE) NATIVE.postMessage('legacycheck');
 }
 async function encSet(){
