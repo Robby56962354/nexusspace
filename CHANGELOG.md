@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.1 Alpha
+Fixes possible loss of notes. Please update.
+
+- **Notes are safer:** a damaged or unreadable notes file is never replaced silently. The app keeps an unchanged copy as `nexusspace-beschaedigt-….json` and shows a warning; if the copy fails, nothing is written.
+- **Closing right after a change:** on Linux the last change of a large board was missing in the notes file. It is now added at the next start. If the file is newer, it is loaded; if it is not certain which is newer, the app asks and overwrites nothing.
+- **Linux:** an interrupted or invalid save no longer replaces the notes file. Boards with many umlauts or emojis are written to the file again. Attachments with long names are saved and keep their ending (the ending on Windows, too).
+- **Windows:** switching to a folder that already contains notes loads them first, so they can no longer be overwritten.
+- **Encryption:** the number of key rounds stored in a file is kept, so files with a different number can still be opened after saving.
+- **One window at a time:** two open windows (Linux) or tabs (web) no longer overwrite each other. A second one shows “NexusSpace is already open” with “Continue here”: the first window saves everything, hands over and is locked, then the second one loads the current state. If the other window does not answer, the app asks first. If it was closed or crashed, the waiting window continues.
+- **Timeline on phones:** the “+” button of the period bar is no longer cut off.
+
 ## 1.7.0 Alpha
 - **New logo and default look “Spectrum”:** black and calm, red to blue as accent. Obsidian glass, Paper and HUD are still available.
 - **Six painted backgrounds:** Glow (default), Contours, Horizon, Silk, Waves and Galaxy. Each is drawn once and uses no power afterwards. The starry sky is optional in the new look and much lighter than before.
@@ -43,13 +54,6 @@
 - **English is the main language.** German is its own file and is only loaded when you select it.
 - **Windows installer** (per user, no administrator rights, with uninstaller; notes are kept). Replaces `Installieren.bat`. The ZIP is now portable.
 - **AppImage** for all Linux distributions. The launcher also finds Chromium as Flatpak or Snap and falls back to your default browser.
-- **Notes are safer (fixed after the first 1.7.0 Alpha download):** a damaged or unreadable notes file is never replaced silently. The app keeps an unchanged copy as `nexusspace-beschaedigt-….json` and shows a warning; if the copy fails, nothing is written.
-- **Closing right after a change:** on Linux the last change of a large board was missing in the notes file. It is now added at the next start. If the file is newer, it is loaded; if it is not certain which is newer, the app asks and overwrites nothing.
-- **Linux:** an interrupted or invalid save no longer replaces the notes file. Boards with many umlauts or emojis are written to the file again. Attachments with long names are saved and keep their ending (the ending on Windows, too).
-- **Windows:** switching to a folder that already contains notes loads them first, so they can no longer be overwritten.
-- **Encryption:** the number of key rounds stored in a file is kept, so files with a different number can still be opened after saving.
-- **One window at a time:** two open windows (Linux) or tabs (web) no longer overwrite each other. A second one shows “NexusSpace is already open” with “Continue here”: the first window saves everything, hands over and is locked, then the second one loads the current state. If the other window does not answer, the app asks first. If it was closed or crashed, the waiting window continues.
-- **Timeline on phones:** the “+” button of the period bar is no longer cut off.
 
 Entries up to 1.6.9 are in German.
 

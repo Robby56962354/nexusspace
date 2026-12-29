@@ -2,7 +2,7 @@
 
 [English](PRIVACY.md) · **Deutsch**
 
-Stand: Version 1.7.0 Alpha
+Stand: Version 1.7.1 Alpha
 
 ## Was NexusSpace **nicht** tut
 

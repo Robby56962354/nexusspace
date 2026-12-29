@@ -7,16 +7,20 @@ NEXUS_TEST_CHROMIUM=/pfad/chrome benutzt einen vorhandenen Browser.
 import glob
 import json
 import os
+import re
 import time
 import unittest
 
 from playwright.sync_api import sync_playwright
 
-from tests.umgebung import Dienst, WebSeite, board, texte
+from tests.umgebung import ROOT, Dienst, WebSeite, board, texte
+
+with open(os.path.join(ROOT, 'app', 'NexusSpace.html'), encoding='utf-8') as _f:
+    VERSION = re.search(r"const APP_VERSION='([^']+)'", _f.read()).group(1)
 
 # Einrichtung, Rundgang und Neuigkeiten sind schon erledigt
-FERTIG = """for (const [k, v] of [['nexus-settings', '{"setup":1,"tour":1,"fullscreen":false}'], ['nx-news', '1.7.0-4'], ['nx-ver', '1.7.0 Alpha']])
-  if (localStorage.getItem(k) === null) localStorage.setItem(k, v);"""
+FERTIG = """for (const [k, v] of [['nexus-settings', '{"setup":1,"tour":1,"fullscreen":false}'], ['nx-news', '1.7.0-4'], ['nx-ver', '%s']])
+  if (localStorage.getItem(k) === null) localStorage.setItem(k, v);""" % VERSION
 NOTIZEN = 'S.pages.flatMap(p => p.items.map(i => i.text))'
 
 
