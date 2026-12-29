@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-KBzYcJ9fNj1RYgdTm+xFatmK9tq3pse+gSA3obEdAcs=' 'sha256-sJQp3no/KAxQ7IFZF9yhW21UELAAKfxYgRJZSTLXcZs=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-H0W4GacwQWytjAY/IfREMV5cLYQaQbraMboShdHX9kk=' 'sha256-sJQp3no/KAxQ7IFZF9yhW21UELAAKfxYgRJZSTLXcZs=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3608,8 +3608,8 @@ async function encRewrite(){
   if(!NATIVE&&FS.h&&confirm('Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?')){
     try{const d=await FS.h.getDirectoryHandle('Backups'); for await(const [n] of d.entries()) if(/^nexusspace-.*\.json$/.test(n)) await d.removeEntry(n); FS.lastBk=0; await fsWrite(); toast('Alte Backups gelöscht');}catch(e){}
   }
-  if(window.NEXUS_WIN&&NATIVE) NATIVE.postMessage('legacycheck');
   alert('Verschlüsselung ist an.\n\nNicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte oder Cloud-Kopien). Diese bitte bei Bedarf selbst löschen.');
+  if(window.NEXUS_WIN&&NATIVE) NATIVE.postMessage('legacycheck');
 }
 async function encSet(){
   if(!(window.crypto&&crypto.subtle)) return toast('Verschlüsselung geht nur über https oder localhost');
@@ -3662,6 +3662,12 @@ function pageCanvas(p,maxDim){
     if(mine.length){g.fillStyle='#9a9a9a';g.font='12px system-ui,sans-serif';const t=d+'/'+mine.length;g.fillText(t,f.x+f.w-14-g.measureText(t).width,f.y+26);}
   }
   for(const n of notes){
+    if(n.head){   // Überschrift: großer Text mit Linie, kein Kasten
+      const fs=n.fs||36, lh=fs*1.15; g.font=`700 ${fs}px "NX Inter",system-ui,sans-serif`; g.fillStyle='#fff';
+      if('letterSpacing' in g) g.letterSpacing='-.4px';
+      const ls=wrapLines(g,n.text,Math.max(60,n.w-19)).slice(0,20), y=Math.max(n.y+n.h-2,n.y+8+ls.length*lh); ls.forEach((ln,i)=>g.fillText(ln,n.x+10,n.y+2+i*lh+fs*.95)); if('letterSpacing' in g) g.letterSpacing='0px';
+      const lg=g.createLinearGradient(n.x+10,0,n.x+n.w-10,0); lg.addColorStop(0,n.color); lg.addColorStop(1,rgba(n.color,0)); g.fillStyle=lg; g.fillRect(n.x+10,y,Math.max(0,n.w-20),2); continue;
+    }
     rrect(g,n.x,n.y,n.w,n.h,12); g.fillStyle=n.done?'#272c29':'#2d2d2d'; g.fill(); g.strokeStyle=n.done?'#46685a':((dueInfo(n)||{}).col||n.color); g.lineWidth=2; g.stroke();
     rrect(g,n.x+10,n.y+11,20,20,6);
     if(n.done){g.fillStyle='#3ecf8e';g.fill();g.beginPath();g.moveTo(n.x+14,n.y+21);g.lineTo(n.x+19,n.y+26);g.lineTo(n.x+27,n.y+16);g.strokeStyle='#0d1a14';g.lineWidth=2.5;g.stroke();}
@@ -3750,6 +3756,7 @@ async function exportPDF(){
 function exportMD(){
   syncPage();
   const line=n=>{
+    if(n.head) return `\n**${String(n.text||'').trim().replace(/\s*\n\s*/g,' ')}**\n\n`;
     const ls=String(n.text||'').split('\n'), first=ls.shift()||'(leer)';
     return `- [${n.done?'x':' '}] ${first}${n.imp?` **[${IMP[n.imp]}]**`:''}${n.due?` _(bis ${new Date(n.due).toLocaleDateString(LOC)})_`:''}\n`+ls.filter(Boolean).map(x=>'  '+x+'\n').join('')+(n.memo?`  > ${String(n.memo).replace(/\n/g,'\n  > ')}\n`:'');
   };

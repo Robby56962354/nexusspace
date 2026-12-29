@@ -18,6 +18,7 @@
 - **Windows:** several exports per start work again (only the first one did), the save dialog shows the file type, and closing the window saves first.
 - **Text is saved while you write**, at the latest every 4 seconds, not only when you leave the note.
 - Ctrl+comma opens the settings in front of an open folder. The storage buttons in the settings are no longer cut off.
+- **Export:** headings look like headings in PDF, picture and Markdown, no longer like a note with a checkbox.
 - **Tiles per category:** the button at the top right of a category puts its notes side by side without gaps, like windows in Hyprland. Off by default; switching it off brings the old positions back. While it is off nothing is arranged for you: notes stay exactly where you drop them, even across the edge or on top of each other. Drag the gap between two columns to change the split, double-click it to make them equal; headings divide sections.
 - **Resize at every corner** of notes and categories; size and position are in the right-click menu, too.
 - **Lines meet the middle of a side**, exactly where the connection dots sit. Of the 16 pairs of side midpoints the shortest one wins, recalculated whenever something moves. Lines between items of the same category are not drawn; they return when one of them is moved out.

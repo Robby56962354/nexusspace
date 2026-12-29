@@ -13,6 +13,7 @@ Stand: Version 1.7.0 Alpha
 Ausnahmen, bei denen doch Daten übers Netz gehen:
 - **Links** in Notizen (nur `http`, `https`, `mailto`) öffnen sich auf Klick im normalen Browser bzw. Mailprogramm. Ab da gelten deren Regeln.
 - Die **Web-Version** lädt die App von dem Server, auf dem du sie gehostet hast (beim ersten Aufruf und bei Updates über den Service Worker `sw.js`). Notizen werden dabei nicht übertragen.
+- Unter Windows zeichnet die **WebView2-Runtime** von Microsoft das Fenster, ein Bestandteil von Windows. Sie kann von sich aus Verbindung zu Microsoft aufnehmen, zum Beispiel für Updates und Sicherheitslisten. NexusSpace schickt dabei keine Notizen mit. Es gelten die Regeln von Microsoft.
 - Fehlt unter Windows die WebView2-Runtime, bietet der Installer an, die Download-Seite von Microsoft zu öffnen.
 - `linux/install.sh --ollama` lädt Ollama und das KI-Modell aus dem Internet herunter (nur wenn du diese Option wählst).
 - **Fehler melden:** Wenn du selbst eine Meldung in der App vorbereitest und fortfährst, öffnet die App GitHub im Browser mit deinem eingegebenen Text (GitHub erhält ihn beim Öffnen der Seite). Version, Betriebssystem, Browser, Design und Fenstergröße kommen nur dazu, wenn die Option dafür an ist; du siehst sie vorher und kannst sie abschalten. Sehr lange Texte werden stattdessen in die Zwischenablage kopiert, damit du sie einfügst. Veröffentlicht wird erst, wenn du die Meldung auf GitHub absendest. Der Entwurf bleibt im Browser-Speicher der App (`nx-bug`).

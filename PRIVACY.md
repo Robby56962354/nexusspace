@@ -13,6 +13,7 @@ As of version 1.7.0 Alpha
 Cases where data does travel over the network:
 - **Links** in notes (only `http`, `https`, `mailto`) open in your normal browser or mail program when you click them. From there, their rules apply.
 - The **web version** loads the app from the server you host it on (on the first visit and for updates through the service worker `sw.js`). No notes are transferred.
+- On Windows the window is drawn by Microsoft's **WebView2 Runtime**, a part of Windows. It may contact Microsoft on its own, for example for updates and security lists. NexusSpace sends no notes there. Microsoft's privacy rules apply.
 - If the WebView2 Runtime is missing on Windows, the installer offers to open Microsoft’s download page.
 - `linux/install.sh --ollama` downloads Ollama and the AI model from the internet (only if you use this option).
 - **Report a problem:** when you prepare a report in the app yourself and continue, the app opens GitHub in your browser with the text you entered (GitHub receives it when the page opens). Version, operating system, browser, look and window size are added only if the option for it is on; you see them beforehand and can switch them off. Very long texts are copied to the clipboard instead, for you to paste. Nothing is published until you submit the report on GitHub. The draft stays in the browser storage of the app (`nx-bug`).
