@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-D7ybzpzMz1o44wLEIFm7X8rHZHgzNTgfrySnwaCVfmk=' 'sha256-mVxmgD0yPd7TtHc9Rl9JQyaLpvel/cbjhFwYMlx3ZN0=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-O9AKF1hMDDzzYdFZHhv6BEM65uOcBqgcOde3h8yTU6U=' 'sha256-mVxmgD0yPd7TtHc9Rl9JQyaLpvel/cbjhFwYMlx3ZN0=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -1864,40 +1864,43 @@ document.querySelectorAll('[data-ic]').forEach(b=>b.insertAdjacentHTML('afterbeg
    Gespeichert wird dann nur noch {"nxenc":1,...,"ct":"…"}. Das Passwort selbst wird nirgends gespeichert. */
 let NXLOCK=false;
 const NXC=(()=>{
-  const te=new TextEncoder(), td=new TextDecoder(), ITER=600000;
+  const te=new TextEncoder(), td=new TextDecoder(), ITER=600000, IT_MIN=100000, IT_MAX=10000000;   // neue Schlüssel: ITER; Dateien behalten ihre eigene Rundenzahl
   const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
   const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  const keys=new Map(); let key=null, salt='', chain=Promise.resolve();
+  const keys=new Map(); let cur=null, chain=Promise.resolve();
   const can=()=>!!(window.crypto&&crypto.subtle);
+  /* cur = {key,salt,iter} gehört zusammen und wird nur als Ganzes ersetzt */
+  const kid=(sl,it)=>sl+'|'+it;                    // Schlüssel hängt an Salz UND Rundenzahl
   async function derive(pass,sl,it){
     const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
-    return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(sl),iterations:it||ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(sl),iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   }
   const isEnv=s=>typeof s==='string'&&/^\s*\{"nxenc":/.test(s);
   async function seal(plain){
-    if(!key) return plain;
+    const c=cur; if(!c) return plain;
     const iv=crypto.getRandomValues(new Uint8Array(12));
-    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(plain)));
-    return JSON.stringify({nxenc:1,app:'NexusSpace',alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:ITER,salt,iv:b64(iv),ct:b64(ct)});
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},c.key,te.encode(plain)));
+    return JSON.stringify({nxenc:1,app:'NexusSpace',alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:c.iter,salt:c.salt,iv:b64(iv),ct:b64(ct)});
   }
   const dec=async(env,k)=>td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(env.iv)},k,ub(env.ct)));
   /* Hülle prüfen; wirft einen Fehler, wenn damit kein Passwort passen kann */
   function envOf(s){
     const env=JSON.parse(s);
     if(!(env&&env.salt&&env.iv&&env.ct)) throw new Error('Keine gültigen verschlüsselten Daten');   // ohne diese Felder passt kein Passwort
+    if(!Number.isInteger(env.iter)||env.iter<IT_MIN||env.iter>IT_MAX) throw new Error('Verschlüsselte Daten mit nicht unterstützter Rundenzahl – beschädigt oder aus einer neueren Version');
     return env;
   }
   async function open1(s){
     if(!isEnv(s)) return s;
     const env=envOf(s);
     if(!can()) throw Object.assign(new Error('Verschlüsselte Daten – hier nicht lesbar (nur über https oder localhost)'),{nocrypt:true});
-    const k0=keys.get(env.salt); if(k0) try{return await dec(env,k0);}catch(e){}
+    const k0=keys.get(kid(env.salt,env.iter)); if(k0) try{return await dec(env,k0);}catch(e){}
     NXLOCK=true; let msg='';
     for(;;){
       const pw=await ask('unlock',msg); msg='';
       let r=null; const k=await derive(pw,env.salt,env.iter);
       try{r=await dec(env,k);}catch(e){msg='Falsches Passwort – bitte nochmal.'; continue;}
-      keys.set(env.salt,k); if(!key){key=k;salt=env.salt;flag(true);}
+      keys.set(kid(env.salt,env.iter),k); if(!cur){cur={key:k,salt:env.salt,iter:env.iter};flag(true);}
       hide(); setTimeout(()=>{NXLOCK=false;},0);   // erst nach dem Übernehmen der Daten wieder speichern
       return r;
     }
@@ -1906,10 +1909,10 @@ const NXC=(()=>{
   const idle=()=>chain;   // wartet, bis eine laufende Passwort-Abfrage erledigt ist
   function flag(on){try{on?localStorage.setItem('nx-enc','1'):localStorage.removeItem('nx-enc');}catch(e){}}
   async function enable(pass){
-    salt=b64(crypto.getRandomValues(new Uint8Array(16)));
-    key=await derive(pass,salt); keys.set(salt,key); flag(true);
+    const salt=b64(crypto.getRandomValues(new Uint8Array(16))), key=await derive(pass,salt,ITER);
+    cur={key,salt,iter:ITER}; keys.set(kid(salt,ITER),key); flag(true);
   }
-  function disable(){key=null; salt=''; flag(false);}
+  function disable(){cur=null; flag(false);}
   function hash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16)+':'+str.length;}
 
   /* ---- Passwort-Fenster ---- */
@@ -1951,7 +1954,7 @@ const NXC=(()=>{
     const r=done; done=null; r&&r(a);
   };
   q('.c').onclick=()=>{hide(); const r=done; done=null; r&&r(null);};
-  return {seal,open,idle,envOf,isEnv,enable,disable,hash,on:()=>!!key,askNew:()=>ask('set'),cached:'',seq:0};
+  return {seal,open,idle,envOf,isEnv,enable,disable,hash,on:()=>!!cur,askNew:()=>ask('set'),cached:'',seq:0};
 })();
 window.nxSnap=()=>NXLOCK||!natOk?null:(NXC.on()?(NXC.cached||null):JSON.stringify(doc()));
 
