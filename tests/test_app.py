@@ -913,6 +913,20 @@ class ZweiFenster:
         self.aktiv(c)
         self.assertEqual(self.notizen(c), ['eins', 'zwei'])
 
+    def test_zeitlinie_schmal(self):
+        """Bei 390 px Breite ist jede Taste der Zeitraum-Leiste ganz sichtbar und erreichbar."""
+        p = self.auf()
+        self.notiz(p, 'eins')
+        for breite in (320, 360, 390, 430, 700, 1200):
+            with self.subTest(breite=breite):
+                p.set_viewport_size({'width': breite, 'height': 780})
+                p.evaluate('() => openTimeline()')
+                p.wait_for_timeout(250)
+                weg = p.evaluate("""() => [...document.querySelectorAll('#tl .tlz button, #tl .tlx')].filter(b => { const r = b.getBoundingClientRect();
+                    const t = document.elementFromPoint(r.right - 3, r.top + r.height / 2);
+                    return r.left < 0 || r.right > innerWidth || !b.contains(t); }).map(b => b.textContent || b.title)""")
+                self.assertEqual(weg, [])
+
 
 class ZweiFensterLinux(ZweiFenster, AppTest):
     def test_schliessen_beendet_nicht_den_dienst(self):
