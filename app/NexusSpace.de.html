@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-VFH7JDJRqBmBCpqvmWql0Gzfw0ulnO4QFRtM5spJrWQ=' 'sha256-7ZyOYgPXfaU1ntLaJmbmqBHnHNoUYRjkYF9QZ/fqWAU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-fc1OcT1aQl+9XwF3sFvyK5rOA6YMGLqpzo228xJIaVI=' 'sha256-7ZyOYgPXfaU1ntLaJmbmqBHnHNoUYRjkYF9QZ/fqWAU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -227,7 +227,9 @@ body.nomotion :is(.ui,.note,.card,#menu,#ctx,#toast,.btn,.ib){animation:none!imp
 .wd i{display:block;width:18px;background:var(--text);border-radius:9px}
 .wd.on{background:var(--panel2)}
 #zoom{left:14px;bottom:14px}
-#zoom span:not(.sep){min-width:46px;text-align:center;color:var(--muted);font-size:12px}
+#zoom #zl,#zoom span:not(.sep){min-width:46px;height:36px;padding:0 6px;border:0;border-radius:10px;background:transparent;text-align:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+#zoom #zl:hover{background:var(--panel2);color:var(--text)}
+#zoom #zl:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #pages{display:flex;gap:2px;max-width:34vw;overflow-x:auto;scrollbar-width:none;align-items:center}
 #pages::-webkit-scrollbar{display:none}
 .pg{height:32px;padding:0 12px;border-radius:9px;display:flex;align-items:center;white-space:nowrap;color:var(--muted);cursor:pointer;font-size:13px;user-select:none;border:1px solid transparent}
@@ -536,7 +538,10 @@ body{background:
 .doc .dpaper{background:#ecebe6}
 
 /* Leiste unten, Zoom */
-#zoom span:not(.sep){color:#9a9aa6}
+#zoom #zl,#zoom span:not(.sep){color:#9a9aa6;border-radius:11px;transition:background .15s,color .15s,transform .14s cubic-bezier(.2,.8,.2,1)}
+#zoom #zl:hover{background:var(--glass3);color:#fff}
+#zoom #zl:active{transform:scale(.94)}
+#zoom #zl:focus-visible{outline:2px solid rgba(240,240,248,.85);outline-offset:-2px}
 .sw.on{box-shadow:0 0 0 2px #060608 inset,0 0 12px color-mix(in srgb,var(--c) 60%,transparent)}
 
 /* .nx-Datei-Anzeige */
@@ -589,7 +594,7 @@ body{background:
 
 .ui.vert .sep,.ui.vert .hsep,#tools.vert .hsep{width:26px;height:1px;margin:3px auto}
 #tools.horiz .hsep,#zoom.horiz .sep,#top.horiz .sep,.ui.horiz .sep,.ui.horiz .hsep{width:1px;height:26px;margin:auto 4px}
-#zoom.vert #zl{min-width:0;font-size:11px}
+#zoom.vert #zl{min-width:0;width:36px;padding:0 2px;font-size:11px}
 #tools,#zoom,#top{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 #srch input{-webkit-user-select:text;user-select:text}
 .ui.reorder>*:not(.lift){transition:transform .15s}
@@ -809,10 +814,10 @@ body.tlopen #nxMap,body.nomap #nxMap{display:none!important}
 #nxMap.nospace{display:none}
 #bar.line{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:thin}#bar.line>*{flex:none}
 #nxStk{max-height:calc(100vh - 16px);overflow:auto}
-html[data-ui=sm] .ui .ib{width:32px;height:32px}html[data-ui=sm] .ui .ib svg{width:17px;height:17px}html[data-ui=sm] #top .btn,html[data-ui=sm] #srch{height:32px}
-html[data-ui=lg] .ui .ib{width:46px;height:46px}html[data-ui=lg] .ui .ib svg{width:25px;height:25px}
+html[data-ui=sm] .ui .ib{width:32px;height:32px}html[data-ui=sm] .ui .ib svg{width:17px;height:17px}html[data-ui=sm] #top .btn,html[data-ui=sm] #srch{height:32px}html[data-ui=sm] #zoom #zl{height:32px;min-width:40px}html[data-ui=sm] #zoom.vert #zl{width:32px;min-width:0}
+html[data-ui=lg] .ui .ib{width:46px;height:46px}html[data-ui=lg] .ui .ib svg{width:25px;height:25px}html[data-ui=lg] #zoom #zl{height:46px;min-width:56px;font-size:15px}html[data-ui=lg] #zoom.vert #zl{width:46px;min-width:0;font-size:13px}
 html[data-ui=lg] .ui .btn,html[data-ui=lg] #srch{height:46px}html[data-ui=lg] .ui,html[data-ui=lg] .ui .btn,html[data-ui=lg] #srchIn{font-size:17px}html[data-ui=lg] #srch{width:280px}
-html[data-ui=xl] .ui .ib{width:58px;height:58px}html[data-ui=xl] .ui .ib svg{width:32px;height:32px}
+html[data-ui=xl] .ui .ib{width:58px;height:58px}html[data-ui=xl] .ui .ib svg{width:32px;height:32px}html[data-ui=xl] #zoom #zl{height:58px;min-width:68px;font-size:18px}html[data-ui=xl] #zoom.vert #zl{width:58px;min-width:0;font-size:15px}
 html[data-ui=xl] .ui .btn,html[data-ui=xl] #srch{height:58px}html[data-ui=xl] .ui,html[data-ui=xl] .ui .btn,html[data-ui=xl] #srchIn{font-size:21px}html[data-ui=xl] #srch{width:360px}
 html[data-ui=lg] #top.tight #srch,html[data-ui=xl] #top.tight #srch{width:190px}html[data-ui] #top.wrap #srch{width:auto}
 html[data-ui=lg] :is(#set,#nv,#due,#imp) .card{zoom:1.25;max-height:72vh}html[data-ui=xl] :is(#set,#nv,#due,#imp) .card{zoom:1.5;max-height:60vh}
@@ -1067,6 +1072,7 @@ html[data-skin=hud] .pg.on{background:var(--hc);border-color:var(--hc);color:#02
 html[data-skin=hud] #nxChip{border-radius:4px;border-color:var(--hl);background:rgba(2,8,14,.5)}
 html[data-skin=hud] #nxChip svg{color:var(--hc2)}
 html[data-skin=hud] #zoom #zl,html[data-skin=hud] #zoom span:not(.sep){color:var(--amber);font-weight:600;font-variant-numeric:tabular-nums}
+html[data-skin=hud] #zoom #zl{border-radius:4px}html[data-skin=hud] #zoom #zl:hover{background:rgba(41,182,246,.12);color:var(--hc2)}html[data-skin=hud] #zoom #zl:focus-visible{outline:2px solid var(--hc);outline-offset:-2px}
 html[data-skin=hud] .hsep,html[data-skin=hud] .sep{background:var(--hl)}
 html[data-skin=hud] .dgrip{border-radius:3px}html[data-skin=hud] .dgrip:not(:hover) i{background:var(--hc)}
 html[data-skin=hud] #menu .ver{color:var(--hc);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}
@@ -1192,6 +1198,8 @@ html[data-skin=spectrum] :is(.ib,.btn){border-radius:12px}
 html[data-skin=spectrum] .btn{border-color:transparent}
 html[data-skin=spectrum] .ib{color:#a1a1a8}
 html[data-skin=spectrum] .ib:hover{color:#fff}
+html[data-skin=spectrum] #zoom #zl{color:#a1a1a8}
+html[data-skin=spectrum] #zoom #zl:hover{background:var(--glass3);color:#fff}
 html[data-skin=spectrum] .ib.on{background:var(--glass3);color:#fff;box-shadow:none}
 html[data-skin=spectrum] #tools .ib.on:not(#logo){background:var(--gfill)}
 html[data-skin=spectrum] .btn.ok{background:var(--gfill);color:#fff;font-weight:600}
@@ -1500,10 +1508,10 @@ html:is([data-skin=spectrum],[data-skin=obsidian]){--q:1;--rb:11px;
   --r-n:calc(14px*var(--q));--r-ns:calc(20px*var(--q));--r-f:calc(22px*var(--q));--r-fs:calc(29px*var(--q))}
 @supports (corner-shape:superellipse(1.78)){
   html:is([data-skin=spectrum],[data-skin=obsidian]){--q:1.6}
-  html:is([data-skin=spectrum],[data-skin=obsidian]) :is(.ui,.ib,.btn,.fb,.pg,.fpop,#srch,#nxChip,#ctx,#menu,#nxPop,#sres,#sug,#sres .sr,#aiPrev,#fmt,#more,#nxMap,#nxMap .mc,#nxStk,#hwAsk,#nxWin,.card,.tcard,.tspot,.nvi,.tabs,.tabs button,.dgrip,.nxsk,.nxsk .pv,.nxbgo i,.sheets .sh,.fhead,.frame,.tlc,#toast,.note:not(.bubble,.stamp,.pin)),
+  html:is([data-skin=spectrum],[data-skin=obsidian]) :is(.ui,.ib,#zl,.btn,.fb,.pg,.fpop,#srch,#nxChip,#ctx,#menu,#nxPop,#sres,#sug,#sres .sr,#aiPrev,#fmt,#more,#nxMap,#nxMap .mc,#nxStk,#hwAsk,#nxWin,.card,.tcard,.tspot,.nvi,.tabs,.tabs button,.dgrip,.nxsk,.nxsk .pv,.nxbgo i,.sheets .sh,.fhead,.frame,.tlc,#toast,.note:not(.bubble,.stamp,.pin)),
   html:is([data-skin=spectrum],[data-skin=obsidian]) :is(#ctx,#menu,#nxPop,.frame.sel,.doc.sel,.note.sel:not(.bubble,.stamp,.pin))::before{corner-shape:superellipse(1.78)}
 }
-html:is([data-skin=spectrum],[data-skin=obsidian]) :is(.ib,.btn,.fb,.pg,#srch,#nxChip,#nxMap .mc,#sres .sr,.nxbgo i,#set .tabs button){border-radius:var(--r-b)}
+html:is([data-skin=spectrum],[data-skin=obsidian]) :is(.ib,#zl,.btn,.fb,.pg,#srch,#nxChip,#nxMap .mc,#sres .sr,.nxbgo i,#set .tabs button){border-radius:var(--r-b)}
 html:is([data-skin=spectrum],[data-skin=obsidian]) #set .tabs{border-radius:calc((var(--rb) + 3px)*var(--q))}
 html:is([data-skin=spectrum],[data-skin=obsidian]) :is(#top,#tools,#zoom,#bar,#fmt,#bar.float,#hwAsk){border-radius:var(--r-bar)}
 html:is([data-skin=spectrum],[data-skin=obsidian]) :is(#more,#ctx,#menu,#sres,#sug,#pages,#nxPop,#nxMap:not(.closed)){border-radius:var(--r-menu)}
@@ -1589,7 +1597,7 @@ html[data-skin=spectrum] .frame.sel::before{border-radius:var(--r-fs)}
   <button class="ib" id="redo" data-ic="redo" title="Wiederholen (Strg+Y)"></button>
   <span class="sep"></span>
   <button class="ib" id="zo" data-ic="minus" title="Verkleinern (−)"></button>
-  <span id="zl">100%</span>
+  <button type="button" id="zl" title="Zoom auf 100 % zurücksetzen" aria-label="Zoom auf 100 % zurücksetzen">100%</button>
   <button class="ib" id="zi" data-ic="plus" title="Vergrößern (+)"></button>
   <button class="ib" id="zf" data-ic="fit" title="Alles anzeigen (0)"></button>
   <button class="ib" id="zfs" data-ic="full" title="Vollbild (F11)"></button>
@@ -3602,6 +3610,7 @@ let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('s
 $('#undo').onclick=undo; $('#redo').onclick=redo;
 $('#zi').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1.25);
 $('#zo').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,.8);
+$('#zl').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1/S.view.z);
 function setClean(c){
   document.body.classList.toggle('clean',c); window.nxDockLayout&&nxDockLayout();
   try{localStorage.setItem('nexus-clean',c?'1':'')}catch(e){}
@@ -5811,6 +5820,7 @@ addEventListener('keydown',e=>{
     return;
   }
   const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
+  if(t.closest?.('button,[role=button],a')&&(k===' '||k==='enter')) return;
   if(k==='f11'&&NATIVE){e.preventDefault();$('#zfs').click();return;}
   if(k===' '){spaceDown=true;vp.classList.add('space');e.preventDefault();return;}
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
@@ -5837,7 +5847,7 @@ addEventListener('keydown',e=>{
   else if(k==='m')newDoc(viewCenter());
   else if(k==='o')openShelf(!shelf.classList.contains('open'));
   else if(k==='l')toggleLines(); else if(k==='g')toggleGrid();
-  else if(k==='tab'){e.preventDefault();$('#logo').click();}
+  else if(k==='tab'&&!t.closest?.('.ui,button,[role=button],a')){e.preventDefault();$('#logo').click();}
   else if(k==='v')setTool('select'); else if(k==='h')setTool('hand'); else if(k==='n')setTool('note'); else if(k==='b')setTool('bubble');
   else if(k==='f')setTool('frame'); else if(k==='p')setTool('draw'); else if(k==='e')setTool('eraser');
   else if(k==='+'||k==='=')zoomAt(innerWidth/2,innerHeight/2,1.25);

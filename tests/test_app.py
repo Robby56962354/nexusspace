@@ -1233,5 +1233,76 @@ class PasswortVergessenWeb(AppTest):
         self.assertEqual(self.p.evaluate("JSON.parse(localStorage.getItem('nexusspace-v1')).salt"), salz)
 
 
+class ZoomResetWeb(AppTest):
+    """Klick, Enter und Leertaste auf der Zoom-Anzeige setzen auf 100 % um die Fenstermitte zurück."""
+    dienst = False
+
+    def setUp(self):
+        self.d = WebSeite()
+        self.addCleanup(self.d.weg)
+        self.ctx = None
+        self.addCleanup(self.zu)
+        self.fragen = []
+
+    def test_zoom_reset_klick_und_tastatur(self):
+        p = self.auf()
+        p.evaluate("() => { S.view = { x: 180, y: 120, z: 1 }; applyView(); }")
+
+        # Per Klick auf + zoomen, dann per Klick auf #zl auf 100 % um die Fenstermitte zurück
+        p.click('#zi')
+        self.assertEqual(p.inner_text('#zl'), '125%')
+        mitte_vorher = p.evaluate("() => ({ x: (innerWidth / 2 - S.view.x) / S.view.z, y: (innerHeight / 2 - S.view.y) / S.view.z })")
+        p.click('#zl')
+        self.assertEqual(p.inner_text('#zl'), '100%')
+        self.assertAlmostEqual(p.evaluate("() => S.view.z"), 1.0, places=4)
+        mitte_nachher = p.evaluate("() => ({ x: (innerWidth / 2 - S.view.x) / S.view.z, y: (innerHeight / 2 - S.view.y) / S.view.z })")
+        self.assertAlmostEqual(mitte_nachher['x'], mitte_vorher['x'], places=2)
+        self.assertAlmostEqual(mitte_nachher['y'], mitte_vorher['y'], places=2)
+
+        # Enter und Leertaste auf dem fokussierten #zl-Knopf
+        for taste in ('Enter', 'Space'):
+            p.click('#zo')
+            self.assertEqual(p.inner_text('#zl'), '80%')
+            p.focus('#zl')
+            p.keyboard.press(taste)
+            self.assertEqual(p.inner_text('#zl'), '100%')
+            self.assertAlmostEqual(p.evaluate("() => S.view.z"), 1.0, places=4)
+            self.assertFalse(p.evaluate("() => document.querySelector('#vp').classList.contains('space')"))
+
+        # Tooltip und barrierefreier Name in Englisch und Deutsch + Fokusrahmen + Skins/Layout
+        info_en = p.evaluate("""() => {
+            const z = document.querySelector('#zl');
+            return { tag: z.tagName, title: z.title, aria: z.getAttribute('aria-label') };
+        }""")
+        self.assertEqual(info_en['tag'], 'BUTTON')
+        self.assertIn('100%', info_en['title'])
+        self.assertIn('100%', info_en['aria'])
+
+        p.click('#zo')
+        p.focus('#zo')
+        p.keyboard.press('Tab')
+        fokus = p.evaluate("""() => {
+            const z = document.querySelector('#zl');
+            const s = getComputedStyle(z);
+            return { active: document.activeElement === z, outline: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+        }""")
+        self.assertTrue(fokus['active'])
+        self.assertNotEqual(fokus['outline'], 'none')
+        self.assertGreater(fokus['width'], 0)
+
+        for skin in ('obsidian', 'paper', 'hud', 'spectrum'):
+            p.evaluate("s => { document.documentElement.dataset.skin = s; }", skin)
+            rect = p.evaluate("() => { const r = document.querySelector('#zl').getBoundingClientRect(); return { w: r.width, h: r.height }; }")
+            self.assertGreater(rect['w'], 20)
+            self.assertGreater(rect['h'], 20)
+
+        p.goto(f'http://127.0.0.1:{self.d.port}/de.html')
+        p.wait_for_timeout(600)
+        info_de = p.evaluate("() => ({ title: document.querySelector('#zl').title, aria: document.querySelector('#zl').getAttribute('aria-label') })")
+        self.assertIn('100 %', info_de['title'])
+        self.assertIn('100 %', info_de['aria'])
+        self.assertEqual(self.fehler, [])
+
+
 if __name__ == '__main__':
     unittest.main()
