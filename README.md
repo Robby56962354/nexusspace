@@ -29,7 +29,7 @@
 
 ### With a double click
 
-<!-- windows-setup -->
+<img src="docs/readme/windows-setup-en.gif" width="100%" alt="Open the setup on Windows, allow it, install it and start NexusSpace">
 
 1. [Download the setup](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Windows-Setup.exe).
 2. Open the file. You do not need administrator rights.
@@ -37,7 +37,7 @@
 
 ### With PowerShell
 
-<!-- windows-powershell -->
+<img src="docs/readme/windows-powershell-en.gif" width="100%" alt="Download the setup with PowerShell, check it and install it">
 
 Open PowerShell and paste these lines:
 
@@ -64,6 +64,8 @@ NexusSpace runs on Windows 10 and 11 and needs the WebView2 Runtime, which Windo
 
 Download the [AppImage](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Linux-x86_64.AppImage), make it executable and start it. It runs on any distribution, needs Python 3 and works best with Chromium.
 
+<img src="docs/readme/linux-en.gif" width="100%" alt="Make the AppImage executable, start it and set up NexusSpace">
+
 ```bash
 chmod +x NexusSpace-Linux-x86_64.AppImage
 ./NexusSpace-Linux-x86_64.AppImage
@@ -72,6 +74,8 @@ chmod +x NexusSpace-Linux-x86_64.AppImage
 ## Arch Linux
 
 Arch has a [package of its own](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Arch-Linux.zip) with an entry in your app menu and, if you like, shortcuts for Hyprland.
+
+<img src="docs/readme/arch-en.gif" width="100%" alt="Unpack the package for Arch Linux, install it and open NexusSpace">
 
 ```bash
 unzip NexusSpace-Arch-Linux.zip
