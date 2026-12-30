@@ -597,12 +597,14 @@ namespace NexusSpace
             try
             {
                 Directory.CreateDirectory(exportDir);
-                string ext = Path.GetExtension(e.ResultFilePath).TrimStart('.');
+                string name = Path.GetFileName(e.ResultFilePath), ext = Path.GetExtension(name).TrimStart('.');
+                // Das Notfallblatt enthält den Wiederherstellungscode und gehört nicht neben die Notizen
+                bool sheet = name.StartsWith("NexusSpace emergency sheet", StringComparison.Ordinal) || name.StartsWith("NexusSpace Notfallblatt", StringComparison.Ordinal);
                 using (var dlg = new SaveFileDialog
                 {
                     Title = Lang.T("NexusSpace – Save", "NexusSpace – Speichern"),
-                    FileName = Path.GetFileName(e.ResultFilePath),
-                    InitialDirectory = exportDir,
+                    FileName = name,
+                    InitialDirectory = sheet ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : exportDir,
                     DefaultExt = ext,
                     Filter = (ext.Length > 0 ? ext.ToUpperInvariant() + " (*." + ext + ")|*." + ext + "|" : "") + Lang.T("All files (*.*)|*.*", "Alle Dateien (*.*)|*.*")
                 })
