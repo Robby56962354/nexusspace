@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-WvGnSn6x+46I4+fsYF45IqTABSdvgNgekF7dSWA52IQ=' 'sha256-1sxKmrFsFGOInQ0b2YJhda1APAOInuiLGQTnAWI+uCg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-tp/I5ANZKqthbtagB1II0MN7cP3OoTuivUIKRTfODtA=' 'sha256-1sxKmrFsFGOInQ0b2YJhda1APAOInuiLGQTnAWI+uCg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3900,7 +3900,11 @@ async function exportJSON(){
 /* Backups (IndexedDB) */
 let bkT=0;
 function backupSoon(){if(!bkT)bkT=setTimeout(()=>{bkT=0;backupNow(false);},90000);}
-async function backupNow(manual){
+/* Backup-Liste: immer nur einer liest, ändert und schreibt, sonst blieben beim Passwortwechsel alte Einträge liegen */
+let bkQ=Promise.resolve();
+const bkOne=f=>{const p=bkQ.then(f); bkQ=p.catch(()=>{}); return p;};
+const backupNow=manual=>bkOne(()=>backupAdd(manual));
+async function backupAdd(manual){
   if(NXLOCK||!await NXW.can()) return;
   const plain=JSON.stringify(doc()), h=NXC.hash(plain), notes=S.pages.reduce((a,p)=>a+(p.items||[]).filter(i=>i.type==='note').length,0), pages=S.pages.length;
   const list=(await idbGet('backups'))||[];
@@ -3958,9 +3962,11 @@ async function encRewrite(was){   // was: vorher schon verschlüsselt, nur Passw
   save(); if(NATIVE) await natFlush();   // die Notizdatei sofort mit dem neuen Schlüssel schreiben, nicht erst nach der üblichen Pause
   try{await fsWrite();}catch(e){}
   try{if(typeof NX!=='undefined'&&NX.mode!=='none') await NX.flush(true);}catch(e){}
-  const list=(await idbGet('backups'))||[];
-  for(const b of list){try{const p=await NXC.open(b.json); b.h=b.h||NXC.hash(p); b.json=await NXC.seal(p);}catch(e){}}
-  await idbSet('backups',list);
+  await bkOne(async()=>{
+    const list=(await idbGet('backups'))||[];
+    for(const b of list){try{const p=await NXC.open(b.json); b.h=b.h||NXC.hash(p); b.json=await NXC.seal(p);}catch(e){}}
+    await idbSet('backups',list);
+  });
   const originals=(await idbKeys()).filter(k=>typeof k==='string'&&k.startsWith('original:'));   // gesicherte Originale (nach übersprungenen Einträgen)
   for(const k of originals){try{const v=await idbGet(k); if(typeof v==='string') await idbSet(k,await NXC.seal(await NXC.open(v)));}catch(e){}}
   await nxSealUnreadable();   // beschädigte Kopie mitverschlüsseln oder entschlüsseln

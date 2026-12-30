@@ -94,8 +94,13 @@ class AppTest(unittest.TestCase):
     def kopien(self):
         return sorted(glob.glob(os.path.join(self.d.daten, 'nexusspace-beschaedigt-*.json')))
 
+    def warte_auf_feld(self, feld):
+        """Das Passwort-Fenster setzt den Cursor kurz nach dem Öffnen; wer vorher tippt, landet im falschen Feld."""
+        self.p.wait_for_function("f => document.activeElement === document.querySelector('#nxLock ' + f)", arg=feld)
+
     def entsperren(self, passwort):
         self.p.wait_for_selector('#nxLock:not([hidden])')
+        self.warte_auf_feld('.p1')
         self.p.fill('#nxLock .p1', passwort)
         self.p.click('#nxLock .ok')
 
@@ -103,6 +108,7 @@ class AppTest(unittest.TestCase):
         """Verschlüsselung über die Einstellungen einschalten, wie ein Mensch es tut."""
         self.p.evaluate('() => { encSet(); }')
         self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.warte_auf_feld('.p1')
         self.p.fill('#nxLock .p1', passwort)
         self.p.fill('#nxLock .p2', passwort)
         self.p.fill('#nxLock .hn', hinweis)
@@ -378,11 +384,13 @@ class PasswortVergessen(AppTest):
         self.p.wait_for_selector('#nxLock .fg')
         if not self.p.is_visible('#nxLock .rc'):
             self.p.click('#nxLock .fg')
+            self.warte_auf_feld('.rc')
         self.p.fill('#nxLock .rc', code)
         self.p.click('#nxLock .ok')
 
     def neues_passwort(self, pw):
         self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.warte_auf_feld('.p1')
         self.p.fill('#nxLock .p1', pw)
         self.p.fill('#nxLock .p2', pw)
         self.p.click('#nxLock .ok')
@@ -434,6 +442,7 @@ class PasswortVergessen(AppTest):
         roh = self.d.lies()
         self.mit_code(code)
         self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.warte_auf_feld('.p1')
         self.p.fill('#nxLock .p1', 'neues passwort')
         self.p.fill('#nxLock .p2', 'neues passwort')
         self.p.click('#nxLock .ok')
@@ -483,6 +492,7 @@ class PasswortVergessen(AppTest):
         self.auf()
         self.p.evaluate('() => { encSet(); }')
         self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.warte_auf_feld('.p1')
         self.p.fill('#nxLock .p1', 'Mein Passwort')
         self.p.fill('#nxLock .p2', 'Mein Passwort')
         self.p.fill('#nxLock .hn', 'es ist mein passwort!')
@@ -1234,6 +1244,21 @@ class PasswortVergessenWeb(AppTest):
         self.p.wait_for_timeout(600)
         self.assertFalse(self.p.is_visible('#nxLock'), 'fremde Datei fragt nicht nach neuem Passwort')
         self.assertEqual(self.p.evaluate("JSON.parse(localStorage.getItem('nexusspace-v1')).salt"), salz)
+
+    def test_backup_waehrend_des_wechsels(self):
+        """Läuft beim Passwortwechsel gerade ein automatisches Backup, bleibt keins mit dem alten Schlüssel liegen."""
+        self.auf()
+        self.neue_notiz('streng geheim')
+        self.verschluesseln('altes passwort')
+        alt, neu = self.p.evaluate("""async () => {
+          const alt = JSON.parse(await NXC.seal('x')).salt, echt = crypto.subtle.encrypt; let n = 0;
+          crypto.subtle.encrypt = async function (...a) { const r = await echt.apply(crypto.subtle, a); if (!n++) await new Promise(f => setTimeout(f, 700)); return r; };
+          const lauf = backupNow(true); await new Promise(f => setTimeout(f, 200));
+          NXC.commit(await NXC.prepare('neues passwort', '')); await encRewrite(true); await lauf;
+          return [alt, JSON.parse(await NXC.seal('x')).salt]; }""")
+        self.assertNotEqual(alt, neu)
+        salze = self.p.evaluate("async () => (await idbGet('backups')).map(b => JSON.parse(b.json).salt)")
+        self.assertEqual(set(salze), {neu})
 
 
 class ZoomZuruecksetzen(AppTest):
