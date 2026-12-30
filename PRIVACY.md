@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](DATENSCHUTZ.md)
 
-As of version 1.7.2 Alpha
+As of version 1.7.3 Alpha
 
 ## What NexusSpace does **not** do
 

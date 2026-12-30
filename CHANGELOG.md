@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.7.3 Alpha
+New: help if you forget your password.
+
 - **Forgot your password?** When you turn on encryption you now get a recovery code. It opens your notes and lets you choose a new password. The code is shown once and never stored.
 - **Emergency sheet:** save the code as a PDF or print it, with space for your password.
 - **Password hint (optional):** it appears after a wrong attempt. It is saved unencrypted and must not contain the password.

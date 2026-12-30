@@ -439,7 +439,9 @@ class PasswortVergessen(AppTest):
         self.p.click('#nxCode .c')
         self.warte_auf(lambda: any('old password still applies' in f for f in self.fragen), 'Hinweis')
         self.neue_notiz('danach')
-        self.warte_auf(lambda: self.d.lies() != roh, 'gespeichert')
+        # jedes Speichern ändert die Hülle, darum auf den Inhalt warten: erst Browser-Speicher, dann Datei
+        self.warte_auf(lambda: self.p.evaluate("async () => (await NXC.open(localStorage.getItem('nexusspace-v1'))).includes('danach')"), 'im Browser')
+        self.warte_auf(lambda: self.p.evaluate("async t => (await NXC.open(t)).includes('danach')", self.d.lies().decode()), 'in der Datei')
         self.assertEqual(self.d.doc()['salt'], json.loads(roh)['salt'])
         self.assertEqual(self.d.doc()['rec'], json.loads(roh)['rec'])
         self.neustart()
