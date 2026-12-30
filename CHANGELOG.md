@@ -3,7 +3,7 @@
 ## 1.7.2 Alpha
 Fixes the start on Linux. Everyone who installed the Arch Linux package should update.
 
-- **Linux:** the app installed with `install.sh` started only once and then failed with “Permission denied”. It took away the right to run its own program file. The error had been there since 1.6.8. Run `install.sh` again or start the new AppImage once, and the installed app works again. No notes were affected.
+- **Linux:** the app installed with `install.sh` started only once and then failed with “Permission denied”. It took away the right to run its own program file. The error had been there since 1.6.8. Run `install.sh` from the new package once. No notes were affected.
 
 ## 1.7.1 Alpha
 Fixes possible loss of notes. Please update.
