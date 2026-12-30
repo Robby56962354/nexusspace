@@ -114,7 +114,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## Deine Daten
 
-Deine Notizen bleiben auf deinem Gerät, und Windows fragt dich beim ersten Start nach dem Speicherort. Wenn du die Verschlüsselung einschaltest, merk dir das Passwort gut. Niemand kann es wiederherstellen, auch ich nicht. Alles Weitere steht in [DATENSCHUTZ.md](DATENSCHUTZ.md).
+Deine Notizen bleiben auf deinem Gerät, und Windows fragt dich beim ersten Start nach dem Speicherort. Wenn du die Verschlüsselung einschaltest, bewahre den Wiederherstellungscode gut auf. Damit legst du ein neues Passwort fest, falls du das alte vergisst. Ohne Passwort und Code kann niemand deine Notizen öffnen, auch ich nicht. Alles Weitere steht in [DATENSCHUTZ.md](DATENSCHUTZ.md).
 
 <details>
 <summary><b>Selbst bauen</b></summary>

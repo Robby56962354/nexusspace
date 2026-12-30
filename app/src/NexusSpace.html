@@ -1626,7 +1626,7 @@ html[data-skin=spectrum] .frame.sel::before{border-radius:var(--r-fs)}
   <div class="row"><small>⟦Automatic backups (the last 12) are kept in the app. With a folder also as files.¦Automatische Backups (die letzten 12) liegen im Programm. Mit Ordner zusätzlich als Datei.⟧</small><button class="btn" id="sBackupNow">⟦Back up now¦Backup jetzt⟧</button></div>
   <div id="blist"></div>
   <h3>⟦Encryption¦Verschlüsselung⟧</h3>
-  <div class="row"><small id="sEncInfo"></small><button class="btn" id="sEncOn">⟦Turn on …¦Einschalten …⟧</button><button class="btn" id="sEncPw" hidden>⟦Change password …¦Passwort ändern …⟧</button><button class="btn danger" id="sEncOff" hidden>⟦Turn off¦Ausschalten⟧</button></div>
+  <div class="row fsrow"><small id="sEncInfo"></small><button class="btn" id="sEncOn">⟦Turn on …¦Einschalten …⟧</button><button class="btn" id="sEncPw" hidden>⟦Change password …¦Passwort ändern …⟧</button><button class="btn" id="sEncRec" hidden></button><button class="btn danger" id="sEncOff" hidden>⟦Turn off¦Ausschalten⟧</button></div>
   <h3>⟦Export &amp; import¦Exportieren &amp; Importieren⟧</h3>
   <div class="btns">
     <button class="btn" id="sPdf">PDF</button><button class="btn" id="sPng">⟦Image (PNG)¦Bild (PNG)⟧</button><button class="btn" id="sMd">Markdown</button>
@@ -2010,7 +2010,9 @@ document.querySelectorAll('[data-ic]').forEach(b=>b.insertAdjacentHTML('afterbeg
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[b.dataset.ic]}</svg>`));
 
 /* ---------- Verschlüsselung (optional): AES-GCM 256, Schlüssel per PBKDF2-SHA256 aus deinem Passwort ----------
-   Gespeichert wird dann nur noch {"nxenc":1,...,"ct":"…"}. Das Passwort selbst wird nirgends gespeichert. */
+   Gespeichert wird dann nur noch {"nxenc":1,...,"ct":"…"}. Das Passwort selbst wird nirgends gespeichert.
+   "rec" enthält denselben Schlüssel noch einmal, verpackt mit dem Wiederherstellungscode (HKDF-SHA256, AES-GCM),
+   "hint" den freiwilligen Hinweis im Klartext. Beides ist ein Zusatz: ältere Versionen öffnen die Datei weiter mit dem Passwort. */
 let NXLOCK=false;
 const NXC=(()=>{
   const te=new TextEncoder(), td=new TextDecoder(), ITER=600000, IT_MIN=100000, IT_MAX=10000000;   // neue Schlüssel: ITER; Dateien behalten ihre eigene Rundenzahl
@@ -2018,18 +2020,40 @@ const NXC=(()=>{
   const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   const keys=new Map(); let cur=null, chain=Promise.resolve();
   const can=()=>!!(window.crypto&&crypto.subtle);
-  /* cur = {key,salt,iter} gehört zusammen und wird nur als Ganzes ersetzt */
+  /* cur = {key,salt,iter,rec,hint} gehört zusammen und wird nur als Ganzes ersetzt */
   const kid=(sl,it)=>sl+'|'+it;                    // Schlüssel hängt an Salz UND Rundenzahl
   async function derive(pass,sl,it){
-    const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
-    return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(sl),iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const b=await bits(pass,sl,it); try{return await aes(b);}finally{b.fill(0);}
+  }
+  async function bits(pass,sl,it){
+    const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub(sl),iterations:it,hash:'SHA-256'},base,256));
+  }
+  const aes=raw=>crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
+  const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+
+  /* ---- Wiederherstellungscode: 26 zufällige Zeichen (130 Bit) und 2 Prüfzeichen, ohne I, L, O und U ---- */
+  const RA='0123456789ABCDEFGHJKMNPQRSTVWXYZ', RL=26;
+  const rsum=c=>{let h=7; for(const x of c) h=(h*33+RA.indexOf(x))%1021; return RA[h>>5]+RA[h&31];};
+  const newCode=()=>{const c=[...rnd(RL)].map(b=>RA[b&31]).join(''); return (c+rsum(c)).match(/.{4}/g).join('-');};
+  const normCode=t=>String(t).toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'');
+  const codeOk=c=>c.length===RL+2&&[...c].every(x=>RA.includes(x))&&rsum(c.slice(0,RL))===c.slice(RL);
+  async function codeKey(code,sl){
+    const base=await crypto.subtle.importKey('raw',te.encode(normCode(code)),'HKDF',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:ub(sl),info:te.encode('nexusspace-recovery-1')},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  const recOf=env=>{const x=env.rec; return x&&x.v===1&&['salt','iv','k'].every(n=>typeof x[n]==='string'&&x[n].length<200)?{v:1,salt:x.salt,iv:x.iv,k:x.k}:null;};
+  const hintOf=env=>typeof env.hint==='string'?env.hint.slice(0,100):'';
+  async function recover(env,code){
+    const x=recOf(env), raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(x.iv),additionalData:te.encode(kid(env.salt,env.iter))},await codeKey(code,x.salt),ub(x.k)));
+    try{return await aes(raw);}finally{raw.fill(0);}
   }
   const isEnv=s=>typeof s==='string'&&/^\s*\{"nxenc":/.test(s);
   async function seal(plain){
     const c=cur; if(!c) return plain;
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},c.key,te.encode(plain)));
-    return JSON.stringify({nxenc:1,app:'NexusSpace',alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:c.iter,salt:c.salt,iv:b64(iv),ct:b64(ct)});
+    return JSON.stringify({nxenc:1,app:'NexusSpace',alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:c.iter,salt:c.salt,...(c.rec?{rec:c.rec}:{}),...(c.hint?{hint:c.hint}:{}),iv:b64(iv),ct:b64(ct)});
   }
   const dec=async(env,k)=>td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(env.iv)},k,ub(env.ct)));
   /* Hülle prüfen; wirft einen Fehler, wenn damit kein Passwort passen kann */
@@ -2043,13 +2067,19 @@ const NXC=(()=>{
     if(!isEnv(s)) return s;
     const env=envOf(s);
     if(!can()) throw Object.assign(new Error('⟦Encrypted data – cannot be read here (only over https or localhost)¦Verschlüsselte Daten – hier nicht lesbar (nur über https oder localhost)⟧'),{nocrypt:true});
-    const k0=keys.get(kid(env.salt,env.iter)); if(k0) try{return await dec(env,k0);}catch(e){}
-    NXLOCK=true; let msg='';
+    const k0=keys.get(kid(env.salt,env.iter)); if(k0) try{
+      const t=await dec(env,k0);
+      if(cur&&!cur.rec&&kid(cur.salt,cur.iter)===kid(env.salt,env.iter)&&recOf(env)) cur={...cur,rec:recOf(env),hint:cur.hint||hintOf(env)};   // eine ältere Version hat den Zusatz weggelassen
+      return t;
+    }catch(e){}
+    NXLOCK=true; let msg='', mode='unlock';
     for(;;){
-      const pw=await ask('unlock',msg); msg='';
-      let r=null; const k=await derive(pw,env.salt,env.iter);
-      try{r=await dec(env,k);}catch(e){msg='⟦Wrong password – please try again.¦Falsches Passwort – bitte nochmal.⟧'; continue;}
-      keys.set(kid(env.salt,env.iter),k); if(!cur){cur={key:k,salt:env.salt,iter:env.iter};flag(true);}
+      const a=await ask(mode,msg,env); msg='';
+      let r=null, k; mode=a.code?'code':'unlock';
+      try{k=a.code?await recover(env,a.code):await derive(a.pw,env.salt,env.iter); r=await dec(env,k);}
+      catch(e){msg=a.code?'⟦This code does not belong to these notes. After a password change only the newest code works.¦Dieser Code gehört nicht zu diesen Notizen. Nach einem Passwortwechsel gilt nur der neueste Code.⟧':'⟦Wrong password – please try again.¦Falsches Passwort – bitte nochmal.⟧'; continue;}
+      keys.set(kid(env.salt,env.iter),k);
+      if(!cur){cur={key:k,salt:env.salt,iter:env.iter,rec:recOf(env),hint:hintOf(env)};flag(true); if(a.code) setTimeout(encRecovered,0);}
       hide(); setTimeout(()=>{NXLOCK=false;},0);   // erst nach dem Übernehmen der Daten wieder speichern
       return r;
     }
@@ -2057,53 +2087,90 @@ const NXC=(()=>{
   const open=s=>{const p=chain.then(()=>open1(s)); chain=p.catch(()=>{}); return p;};
   const idle=()=>chain;   // wartet, bis eine laufende Passwort-Abfrage erledigt ist
   function flag(on){try{on?localStorage.setItem('nx-enc','1'):localStorage.removeItem('nx-enc');}catch(e){}}
-  async function enable(pass){
-    const salt=b64(crypto.getRandomValues(new Uint8Array(16))), key=await derive(pass,salt,ITER);
-    cur={key,salt,iter:ITER}; keys.set(kid(salt,ITER),key); flag(true);
+  /* Neuer Schlüssel samt neuem Code. Gilt erst nach commit(), vorher ändert sich nichts. */
+  async function prepare(pass,hint){
+    const salt=b64(rnd(16)), raw=await bits(pass,salt,ITER);
+    try{
+      const code=newCode(), rs=b64(rnd(16)), iv=rnd(12);
+      const k=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(kid(salt,ITER))},await codeKey(code,rs),raw));
+      return {code,cur:{key:await aes(raw),salt,iter:ITER,rec:{v:1,salt:rs,iv:b64(iv),k:b64(k)},hint:hint||''}};
+    }finally{raw.fill(0);}
+  }
+  function commit(n){cur=n.cur; keys.set(kid(cur.salt,cur.iter),cur.key); flag(true);}
+  async function enable(pass,hint){const n=await prepare(pass,hint); commit(n); return n.code;}
+  /* aktuelles Passwort abfragen und prüfen; null = abgebrochen */
+  async function askCurrent(){
+    for(let msg='';;){
+      const a=await ask('verify',msg); if(!a) return null;
+      const c=cur, probe=JSON.parse(await seal('ok'));
+      try{await dec(probe,await derive(a.pw,c.salt,c.iter)); hide(); return a.pw;}catch(e){msg='⟦Wrong password – please try again.¦Falsches Passwort – bitte nochmal.⟧';}
+    }
   }
   function disable(){cur=null; flag(false);}
   function hash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16)+':'+str.length;}
 
   /* ---- Passwort-Fenster ---- */
   const st=document.createElement('style');
-  st.textContent='#nxLock [hidden],#set .btn[hidden]{display:none!important}#nxLock{position:fixed;inset:0;z-index:300;background:#040406f4;display:grid;place-items:center;padding:16px}'
-   +'#nxLock[hidden]{display:none}#nxLock .card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 20px 60px #000c;display:flex;flex-direction:column;gap:10px;color:var(--text)}'
-   +'#nxLock b{font-size:20px}#nxLock p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}'
-   +'#nxLock input{font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none}'
-   +'#nxLock input:focus{border-color:#9aa0ff}#nxLock .err{color:#ff6b7a;font-size:13px;min-height:1em}#nxLock .btns{display:flex;gap:8px;justify-content:flex-end}';
+  st.textContent='#nxLock [hidden],#nxCode [hidden],#set .btn[hidden]{display:none!important}:is(#nxLock,#nxCode){position:fixed;inset:0;z-index:300;background:#040406f4;display:grid;place-items:center;padding:16px;overflow:auto}'
+   +':is(#nxLock,#nxCode)[hidden]{display:none}:is(#nxLock,#nxCode) .card{box-sizing:border-box;width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 20px 60px #000c;display:flex;flex-direction:column;gap:10px;color:var(--text)}'
+   +':is(#nxLock,#nxCode) b{font-size:20px}:is(#nxLock,#nxCode) p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}'
+   +'#nxLock input{font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none;min-width:0}'
+   +'#nxLock input:focus{border-color:#9aa0ff}#nxLock .err{color:#ff6b7a;font-size:13px;min-height:1em}:is(#nxLock,#nxCode) .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}'
+   +'#nxLock .rc{font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em}#nxLock .hi{color:var(--text);overflow-wrap:anywhere}#nxLock .fg{margin-right:auto}'
+   +'#nxCode .code{font:600 19px/1.7 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-align:center;padding:12px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);user-select:all}'
+   +'#nxCode label{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;cursor:pointer}#nxCode label input{margin:3px 0 0;flex:none}#nxCode .ok:disabled{opacity:.45;cursor:default}'
+   +'#nxSheet{display:none}@media print{html.nxsheet body>:not(#nxSheet):not(#nxSheet){display:none!important}html.nxsheet body>#nxSheet#nxSheet{display:block!important}#nxSheet img{display:block;width:100%;max-height:245mm;object-fit:contain}}';
   document.head.append(st);
   const ov=document.createElement('div'); ov.id='nxLock'; ov.hidden=true;
   ov.innerHTML='<form class="card" autocomplete="off"><b>NexusSpace</b><p class="t"></p>'
-   +'<input type="password" class="p1" autocomplete="current-password" placeholder="⟦Password¦Passwort⟧">'
-   +'<input type="password" class="p2" autocomplete="new-password" placeholder="⟦Repeat password¦Passwort wiederholen⟧">'
-   +'<div class="err"></div><p class="h"></p><div class="btns"><button type="button" class="btn c">⟦Cancel¦Abbrechen⟧</button><button type="submit" class="btn ok">OK</button></div></form>';
+   +'<input type="password" class="p1" autocomplete="current-password" placeholder="⟦Password¦Passwort⟧" aria-label="⟦Password¦Passwort⟧">'
+   +'<input type="password" class="p2" autocomplete="new-password" placeholder="⟦Repeat password¦Passwort wiederholen⟧" aria-label="⟦Repeat password¦Passwort wiederholen⟧">'
+   +'<input type="text" class="hn" maxlength="100" autocomplete="off" placeholder="⟦Hint (optional)¦Hinweis (freiwillig)⟧" aria-label="⟦Hint (optional)¦Hinweis (freiwillig)⟧">'
+   +'<input type="text" class="rc" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-…" aria-label="⟦Recovery code¦Wiederherstellungscode⟧">'
+   +'<div class="err" role="alert"></div><p class="hi"></p><p class="h"></p><div class="btns"><button type="button" class="btn fg"></button><button type="button" class="btn c">⟦Cancel¦Abbrechen⟧</button><button type="submit" class="btn ok">OK</button></div></form>';
   document.body.append(ov);
   ['keydown','keyup','keypress','paste','copy','cut'].forEach(t=>ov.addEventListener(t,e=>e.stopPropagation()));
   const q=c=>ov.querySelector(c);
-  let done=null;
-  function hide(){ov.hidden=true; q('.p1').value=''; q('.p2').value='';}
-  function ask(mode,msg){
-    return new Promise(res=>{
-      const set=mode==='set';
-      q('.t').textContent=set?'⟦Choose a password for your notes (at least 8 characters).¦Lege ein Passwort für deine Notizen fest (mindestens 8 Zeichen).⟧':'⟦Your notes are encrypted. Enter your password.¦Deine Notizen sind verschlüsselt. Gib dein Passwort ein.⟧';
-      q('.h').textContent=set?'⟦Important: without this password your notes cannot be opened again. There is no recovery.¦Wichtig: Ohne dieses Passwort lassen sich deine Notizen nicht mehr öffnen. Es gibt keine Wiederherstellung.⟧':'⟦Forgot the password? Then the encrypted data can no longer be opened.¦Passwort vergessen? Dann lassen sich die verschlüsselten Daten nicht mehr öffnen.⟧';
-      q('.p2').hidden=!set; q('.c').hidden=!set; q('.ok').textContent=set?'⟦Encrypt¦Verschlüsseln⟧':'⟦Unlock¦Entsperren⟧';
-      q('.err').textContent=msg||''; ov.hidden=false; setTimeout(()=>q('.p1').focus(),30);
-      done=res;
-    });
+  let done=null, view='', venv=null;
+  function hide(){ov.hidden=true; ['.p1','.p2','.hn','.rc'].forEach(c=>{q(c).value='';});}
+  const TX={
+    set:['⟦Choose a password for your notes (at least 8 characters).¦Lege ein Passwort für deine Notizen fest (mindestens 8 Zeichen).⟧','⟦Next you get a recovery code in case you forget the password. The hint is saved unencrypted: anyone who has the app or a file of yours can read it.¦Danach bekommst du einen Wiederherstellungscode, falls du das Passwort vergisst. Der Hinweis wird unverschlüsselt gespeichert: Wer an die App oder eine Datei von dir kommt, kann ihn lesen.⟧','⟦Next¦Weiter⟧'],
+    unlock:['⟦Your notes are encrypted. Enter your password.¦Deine Notizen sind verschlüsselt. Gib dein Passwort ein.⟧','','⟦Unlock¦Entsperren⟧'],
+    verify:['⟦Enter your current password to create a new recovery code.¦Gib dein aktuelles Passwort ein, um einen neuen Wiederherstellungscode zu erstellen.⟧','⟦The previous code then no longer works for newly saved notes.¦Der bisherige Code gilt dann nicht mehr für neu gespeicherte Notizen.⟧','⟦Next¦Weiter⟧'],
+    code:['⟦Enter your recovery code. Then you choose a new password.¦Gib deinen Wiederherstellungscode ein. Danach legst du ein neues Passwort fest.⟧','⟦You find it on your emergency sheet. Upper and lower case and dashes do not matter.¦Er steht auf deinem Notfallblatt. Groß- und Kleinschreibung und Striche sind egal.⟧','⟦Unlock¦Entsperren⟧'],
+    nocode:['⟦There is no recovery code for these notes.¦Für diese Notizen gibt es keinen Wiederherstellungscode.⟧','⟦Without the password they cannot be opened. Try passwords you used before, and check whether an older, unencrypted copy exists.¦Ohne das Passwort lassen sie sich nicht öffnen. Probier frühere Passwörter und schau nach, ob es noch eine ältere, unverschlüsselte Kopie gibt.⟧','']};
+  function show(v,msg){
+    view=v; const set=v==='set', alt=v==='code'||v==='nocode', hint=venv?hintOf(venv):'';
+    q('.t').textContent=TX[v][0]; q('.h').textContent=TX[v][1]; q('.h').hidden=!TX[v][1];
+    q('.ok').textContent=TX[v][2]; q('.ok').hidden=v==='nocode';
+    q('.p1').hidden=alt; q('.p2').hidden=q('.hn').hidden=!set; q('.rc').hidden=v!=='code'; q('.c').hidden=!(set||v==='verify');
+    q('.fg').hidden=!(alt||v==='unlock'); q('.fg').textContent=alt?'⟦Back¦Zurück⟧':'⟦Forgot password?¦Passwort vergessen?⟧';
+    q('.hi').textContent=hint?'⟦Your hint: ¦Dein Hinweis: ⟧'+hint:''; q('.hi').hidden=!hint||!(alt||(v==='unlock'&&msg));   // erst nach einem falschen Versuch
+    q('.err').textContent=msg||''; ov.hidden=false; setTimeout(()=>q(v==='code'?'.rc':alt?'.fg':'.p1').focus(),30);
   }
+  function ask(mode,msg,env){return new Promise(res=>{venv=env||null; done=res; show(mode,msg);});}
+  const fin=v=>{const r=done; done=null; r&&r(v);};
   q('form').onsubmit=e=>{
-    e.preventDefault(); const a=q('.p1').value, b=q('.p2').value;
-    if(!q('.p2').hidden){
-      if(a.length<8){q('.err').textContent='⟦At least 8 characters.¦Mindestens 8 Zeichen.⟧';return;}
-      if(a!==b){q('.err').textContent='⟦The passwords do not match.¦Die Passwörter sind nicht gleich.⟧';return;}
-      hide();
-    } else if(!a){q('.err').textContent='⟦Please enter a password.¦Bitte Passwort eingeben.⟧';return;}
-    else q('.err').textContent='⟦Checking …¦Prüfe …⟧';
-    const r=done; done=null; r&&r(a);
+    e.preventDefault(); if(!done||view==='nocode') return;
+    const err=t=>{q('.err').textContent=t;}, a=q('.p1').value;
+    if(view==='code'){
+      const c=normCode(q('.rc').value);
+      if(!codeOk(c)) return err(c.length===RL+2?'⟦There is a typo in the code. Please compare it once more.¦Im Code ist ein Tippfehler. Bitte vergleiche ihn noch einmal.⟧':'⟦The code has 28 characters, you entered ¦Der Code hat 28 Zeichen, eingegeben sind ⟧'+c.length+'.');
+      err('⟦Checking …¦Prüfe …⟧'); return fin({code:c});
+    }
+    if(view==='set'){
+      const hint=q('.hn').value.trim();
+      if(a.length<8) return err('⟦At least 8 characters.¦Mindestens 8 Zeichen.⟧');
+      if(a!==q('.p2').value) return err('⟦The passwords do not match.¦Die Passwörter sind nicht gleich.⟧');
+      if(hint.toLowerCase().includes(a.toLowerCase().trim())) return err('⟦The hint must not contain the password.¦Der Hinweis darf das Passwort nicht enthalten.⟧');
+      hide(); return fin({pw:a,hint});
+    }
+    if(!a) return err('⟦Please enter a password.¦Bitte Passwort eingeben.⟧');
+    err('⟦Checking …¦Prüfe …⟧'); fin({pw:a});
   };
-  q('.c').onclick=()=>{hide(); const r=done; done=null; r&&r(null);};
-  return {seal,open,idle,envOf,knows:e=>keys.has(kid(e.salt,e.iter)),isEnv,enable,disable,hash,on:()=>!!cur,askNew:()=>ask('set'),cached:'',seq:0};
+  q('.fg').onclick=()=>{if(done) show(view==='unlock'?(recOf(venv)?'code':'nocode'):'unlock','');};
+  q('.c').onclick=()=>{hide(); fin(null);};
+  return {seal,open,idle,envOf,knows:e=>keys.has(kid(e.salt,e.iter)),isEnv,enable,prepare,commit,disable,hash,on:()=>!!cur,hasCode:()=>!!(cur&&cur.rec),hint:()=>cur&&cur.hint||'',askNew:()=>ask('set'),askCurrent,cached:'',seq:0};
 })();
 window.nxSnap=()=>{ if(NXLOCK||!natOk||!NXW.on()) return null; const f=liveFn; liveFn=null; if(f) f(); return NXC.on()?(NXC.cached||null):JSON.stringify(stamped()); };
 
@@ -3871,11 +3938,12 @@ $('#sFsLoad').onclick=()=>{if(NATIVE){nForce=true;NATIVE.postMessage('load');}el
 $('#sFsMove').onclick=()=>{if(NATIVE)NATIVE.postMessage('movedir');};
 function renderEnc(){
   const on=NXC.on();
-  $('#sEncInfo').textContent=on?'⟦On – notes, backups and .nx files are encrypted with your password (AES-256). Attachments, background image and settings stay unencrypted.¦An – Notizen, Backups und .nx-Dateien werden mit deinem Passwort verschlüsselt (AES-256). Anhänge, Hintergrundbild und Einstellungen bleiben unverschlüsselt.⟧'
+  $('#sEncInfo').textContent=on?'⟦On – notes, backups and .nx files are encrypted with your password (AES-256). Attachments, background image and settings stay unencrypted.¦An – Notizen, Backups und .nx-Dateien werden mit deinem Passwort verschlüsselt (AES-256). Anhänge, Hintergrundbild und Einstellungen bleiben unverschlüsselt.⟧'+(NXC.hasCode()?' ⟦A recovery code is set up.¦Ein Wiederherstellungscode ist eingerichtet.⟧':' ⟦There is no recovery code yet: if you forget the password, the notes are lost.¦Es gibt noch keinen Wiederherstellungscode: Wenn du das Passwort vergisst, sind die Notizen verloren.⟧')
     :'⟦Off – notes are saved unencrypted. A password protects them if someone gets hold of your files.¦Aus – Notizen werden unverschlüsselt gespeichert. Mit Passwort schützt du sie, falls jemand an deine Dateien kommt.⟧';
   $('#sEncOn').hidden=on; $('#sEncPw').hidden=!on; $('#sEncOff').hidden=!on;
+  $('#sEncRec').hidden=!on; $('#sEncRec').textContent=NXC.hasCode()?'⟦New recovery code …¦Neuer Wiederherstellungscode …⟧':'⟦Create recovery code …¦Wiederherstellungscode erstellen …⟧';
 }
-async function encRewrite(){
+async function encRewrite(was){   // was: vorher schon verschlüsselt, nur Passwort oder Code sind neu
   save(); try{await fsWrite();}catch(e){}
   try{if(typeof NX!=='undefined'&&NX.mode!=='none') await NX.flush(true);}catch(e){}
   const list=(await idbGet('backups'))||[];
@@ -3889,19 +3957,80 @@ async function encRewrite(){
   if(originals.length&&confirm('⟦Browser storage still contains ¦Im Browser-Speicher liegen noch ⟧'+originals.length+'⟦ saved original file(s) from previously skipped entries. They are now encrypted. Delete them now?¦ gesicherte Original-Datei(en) von früher übersprungenen Einträgen. Sie sind jetzt verschlüsselt. Jetzt löschen?⟧')){
     for(const k of originals) await idbDel(k);
   }
-  if(NATIVE&&confirm('⟦Older backup files in the data folder are still unencrypted. Delete them now? A new, encrypted backup is created right away.¦Ältere Backup-Dateien im Datenordner sind noch unverschlüsselt. Jetzt löschen? Ein neues, verschlüsseltes Backup wird sofort angelegt.⟧')) NATIVE.postMessage('purgebackups');
-  if(NXW.on()&&!NATIVE&&FS.h&&confirm('⟦The chosen storage folder still contains unencrypted backups (folder “Backups”). Delete them now?¦Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?⟧')){
+  if(NATIVE&&confirm(was?'⟦Older backup files in the data folder still open only with the previous password or code. Delete them now? A new backup is created right away.¦Ältere Backup-Dateien im Datenordner lassen sich nur mit dem bisherigen Passwort oder Code öffnen. Jetzt löschen? Ein neues Backup wird sofort angelegt.⟧':'⟦Older backup files in the data folder are still unencrypted. Delete them now? A new, encrypted backup is created right away.¦Ältere Backup-Dateien im Datenordner sind noch unverschlüsselt. Jetzt löschen? Ein neues, verschlüsseltes Backup wird sofort angelegt.⟧')) NATIVE.postMessage('purgebackups');
+  if(NXW.on()&&!NATIVE&&FS.h&&confirm(was?'⟦Backups in the chosen storage folder still open only with the previous password or code. Delete them now?¦Backups im gewählten Speicherordner lassen sich nur mit dem bisherigen Passwort oder Code öffnen. Jetzt löschen?⟧':'⟦The chosen storage folder still contains unencrypted backups (folder “Backups”). Delete them now?¦Im gewählten Speicherordner liegen noch unverschlüsselte Backups (Ordner „Backups“). Jetzt löschen?⟧')){
     try{const d=await FS.h.getDirectoryHandle('Backups'); for await(const [n] of d.entries()) if(/^nexusspace-.*\.json$/.test(n)) await d.removeEntry(n); FS.lastBk=0; await fsWrite(); toast('⟦Old backups deleted¦Alte Backups gelöscht⟧');}catch(e){}
   }
+  if(was) return;
   alert('⟦Encryption is on.¦Verschlüsselung ist an.⟧\n\n⟦Not encrypted: attachments (as files and in the browser storage), settings, backup figures (number of notes/pages), PDF, PNG and Markdown exports, your own background image, and copies made earlier (for example older exports, cloud copies or files kept in the data folder as “nexusspace-beschaedigt-…” or “nexusspace-vorher-…”). Please delete these yourself if needed.¦Nicht verschlüsselt bleiben: Anhänge (als Dateien und im Browser-Speicher), Einstellungen, Backup-Kennzahlen (Anzahl Notizen/Seiten), PDF-, PNG- und Markdown-Exporte, ein eigenes Hintergrundbild sowie Kopien, die schon vorher entstanden sind (z. B. ältere Exporte, Cloud-Kopien oder beschädigte Dateien, die als „nexusspace-beschaedigt-…“ oder „nexusspace-vorher-…“ im Datenordner liegen). Diese bitte bei Bedarf selbst löschen.⟧');
   if(window.NEXUS_WIN&&NATIVE) NATIVE.postMessage('legacycheck');
 }
-async function encSet(){
+/* Passwort und Code: neuer Schlüssel gilt erst, wenn der Code bestätigt ist */
+let encBusy=false;
+async function encFlow(get){
   if(!(window.crypto&&crypto.subtle)) return toast('⟦Encryption only works over https or localhost¦Verschlüsselung geht nur über https oder localhost⟧');
-  const pw=await NXC.askNew(); if(!pw) return;
-  toast('⟦Encrypting …¦Verschlüssele …⟧'); await NXC.enable(pw); await encRewrite(); renderEnc(); toast('⟦Encryption is on¦Verschlüsselung ist an⟧');
+  if(encBusy) return; encBusy=true;
+  try{
+    const was=NXC.on(), a=await get(); if(!a) return false;
+    const n=await NXC.prepare(a.pw,a.hint);
+    if(!await codeShow(n.code)){toast('⟦Cancelled, nothing was changed¦Abgebrochen, nichts wurde geändert⟧'); return false;}
+    toast('⟦Encrypting …¦Verschlüssele …⟧'); NXC.commit(n); await encRewrite(was); renderEnc();
+    toast(was?'⟦Password and recovery code are updated¦Passwort und Wiederherstellungscode sind aktualisiert⟧':'⟦Encryption is on¦Verschlüsselung ist an⟧'); return true;
+  }finally{encBusy=false;}
 }
-$('#sEncOn').onclick=encSet; $('#sEncPw').onclick=encSet;
+const encSet=()=>encFlow(()=>NXC.askNew());
+const encRenew=()=>encFlow(async()=>{const pw=await NXC.askCurrent(); return pw&&{pw,hint:NXC.hint()};});
+$('#sEncOn').onclick=encSet; $('#sEncPw').onclick=encSet; $('#sEncRec').onclick=encRenew;
+/* Mit dem Code entsperrt: sobald alles geladen und verglichen ist, neues Passwort festlegen */
+async function encRecovered(){
+  while(NXLOCK||!loaded||(NATIVE&&!natOk)){ if(NXW.off) return; await new Promise(r=>setTimeout(r,150)); }
+  if(!NXC.on()||NXW.off) return;
+  if(await encSet()===false) alert('⟦Your notes are open, but the old password still applies. Choose a new one in Settings → Data → Encryption.¦Deine Notizen sind offen, es gilt aber weiter das alte Passwort. Ein neues legst du in Einstellungen → Daten → Verschlüsselung fest.⟧');
+}
+function codeShow(code){
+  return new Promise(res=>{
+    const o=document.createElement('div'); o.id='nxCode'; const [a,b]=[code.slice(0,19),code.slice(20)];
+    o.innerHTML='<form class="card" role="dialog" aria-modal="true"><b>⟦Your recovery code¦Dein Wiederherstellungscode⟧</b>'
+      +'<p>⟦If you forget your password, this code opens your notes and you choose a new one. It is shown only now.¦Wenn du dein Passwort vergisst, öffnet dieser Code deine Notizen und du legst ein neues fest. Er wird nur jetzt angezeigt.⟧</p>'
+      +'<div class="code"></div><div class="btns" style="justify-content:center"><button type="button" class="btn cp">⟦Copy¦Kopieren⟧</button><button type="button" class="btn sv">⟦Save sheet (PDF)¦Blatt speichern (PDF)⟧</button><button type="button" class="btn pr">⟦Print sheet¦Blatt drucken⟧</button></div>'
+      +'<p>⟦Keep it apart from this computer, for example in a drawer or on a USB stick. Anyone who has the code and your files can read your notes.¦Bewahre ihn getrennt von diesem Computer auf, zum Beispiel in der Schublade oder auf einem USB-Stick. Wer den Code und deine Dateien hat, kann deine Notizen lesen.⟧</p>'
+      +'<label><input type="checkbox" class="chk"><span>⟦I have stored the code safely.¦Ich habe den Code sicher aufbewahrt.⟧</span></label>'
+      +'<div class="btns"><button type="button" class="btn c">⟦Cancel¦Abbrechen⟧</button><button type="submit" class="btn ok" disabled>⟦Done¦Fertig⟧</button></div></form>';
+    const q=c=>o.querySelector(c); q('.code').append(a,document.createElement('br'),b);
+    ['keydown','keyup','keypress','paste','copy','cut'].forEach(t=>o.addEventListener(t,e=>e.stopPropagation()));
+    const end=v=>{o.remove(); res(v);};
+    q('.chk').onchange=e=>{q('.ok').disabled=!e.target.checked;};
+    q('.cp').onclick=async()=>{let ok=true; try{await navigator.clipboard.writeText(code);}catch(e){ const r=document.createRange(); r.selectNodeContents(q('.code')); const g=getSelection(); g.removeAllRanges(); g.addRange(r); ok=document.execCommand('copy'); } toast(ok?'⟦Code copied¦Code kopiert⟧':'⟦Copying did not work, please write it down¦Kopieren ging nicht, bitte abschreiben⟧');};
+    q('.sv').onclick=()=>{const cv=codeSheet(code), bin=atob(cv.toDataURL('image/jpeg',.92).split(',')[1]); download('⟦NexusSpace emergency sheet¦NexusSpace Notfallblatt⟧.pdf',buildPdf([{w:cv.width,h:cv.height,s:2,jpg:Uint8Array.from(bin,c=>c.charCodeAt(0))}]));};
+    q('.pr').onclick=async()=>{
+      const h=document.createElement('div'), im=new Image(), root=document.documentElement, t=document.title; h.id='nxSheet'; im.src=codeSheet(code).toDataURL('image/png'); h.append(im); document.body.append(h);
+      try{await im.decode();}catch(e){}
+      const off=()=>{h.remove(); root.classList.remove('nxsheet'); document.title=t; removeEventListener('afterprint',off);};
+      addEventListener('afterprint',off); root.classList.add('nxsheet'); document.title='⟦NexusSpace emergency sheet¦NexusSpace Notfallblatt⟧'; window.print();
+    };
+    q('.c').onclick=()=>end(false); q('form').onsubmit=e=>{e.preventDefault(); if(q('.chk').checked) end(true);};
+    document.body.append(o); setTimeout(()=>q('.cp').focus(),30);
+  });
+}
+/* Notfallblatt, A4 in doppelter Auflösung */
+function codeSheet(code){
+  const W=794, H=1123, cv=document.createElement('canvas'), g=cv.getContext('2d'), M=76; cv.width=W*2; cv.height=H*2; g.scale(2,2);
+  g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.textBaseline='alphabetic';
+  const F='Inter,"Segoe UI",system-ui,sans-serif'; let y=112;
+  const text=(t,size,o={})=>{ g.font=(o.w||400)+' '+size+'px '+(o.f||F); g.fillStyle=o.c||'#111'; let l=''; const lh=size*1.5, x=M+(o.x||0), put=()=>{g.fillText(l,x,y); y+=lh; l='';}; for(const w of t.split(' ')){ if(l&&g.measureText(l+' '+w).width>W-M-x){put(); l=w;} else l=l?l+' '+w:w; } put(); };
+  const box=(h,label)=>{ g.strokeStyle='#999'; g.lineWidth=1.2; g.strokeRect(M,y,W-2*M,h); if(label){g.font='400 12px '+F; g.fillStyle='#666'; g.fillText(label,M+14,y+20);} };
+  text('NexusSpace',34,{w:700}); text('⟦Emergency sheet¦Notfallblatt⟧ · '+new Date().toLocaleDateString(LOC,{day:'2-digit',month:'long',year:'numeric'}),16,{c:'#555'}); y+=18;
+  text('⟦With this code you open your encrypted notes if you forget your password.¦Mit diesem Code öffnest du deine verschlüsselten Notizen, falls du dein Passwort vergisst.⟧',16); y+=12;
+  box(128,'⟦Recovery code¦Wiederherstellungscode⟧'); g.font='700 27px ui-monospace,Consolas,"DejaVu Sans Mono",monospace'; g.fillStyle='#111'; g.textAlign='center'; g.fillText(code.slice(0,19),W/2,y+62); g.fillText(code.slice(20),W/2,y+102); g.textAlign='left'; y+=128+44;
+  text('⟦How to use it¦So geht es⟧',19,{w:700}); y+=4;
+  ['⟦Open NexusSpace and click “Forgot password?”.¦Öffne NexusSpace und klicke auf „Passwort vergessen?“.⟧','⟦Enter the code. Capital letters and dashes do not matter.¦Gib den Code ein. Großbuchstaben und Striche sind egal.⟧','⟦Choose a new password. You then get a new code and a new sheet.¦Lege ein neues Passwort fest. Danach bekommst du einen neuen Code und ein neues Blatt.⟧']
+    .forEach((t,i)=>{ g.font='700 16px '+F; g.fillStyle='#111'; g.fillText(i+1+'.',M,y); text(t,16,{x:26}); y+=2; });
+  y+=22; box(74,'⟦Space for your password, if you want to write it down¦Platz für dein Passwort, wenn du es aufschreiben willst⟧'); y+=74+20; box(74,'⟦Notes, for example which computer or which file¦Notizen, zum Beispiel welcher Computer oder welche Datei⟧'); y+=74+44;
+  text('⟦Please note¦Bitte beachten⟧',19,{w:700}); y+=4;
+  text('⟦Keep this sheet apart from the computer. Anyone who has the code and your files can read your notes.¦Bewahre dieses Blatt getrennt vom Computer auf. Wer den Code und deine Dateien hat, kann deine Notizen lesen.⟧',15,{c:'#333'}); y+=4;
+  text('⟦After a new password or a new code this sheet is only good for older copies. Nobody else can restore the code.¦Nach einem neuen Passwort oder neuen Code gilt dieses Blatt nur noch für ältere Kopien. Niemand sonst kann den Code wiederherstellen.⟧',15,{c:'#333'});
+  return cv;
+}
 $('#sEncOff').onclick=async()=>{
   if(!confirm('⟦Turn off encryption? Your notes will then be saved unencrypted again.¦Verschlüsselung ausschalten? Deine Notizen werden danach wieder unverschlüsselt gespeichert.⟧')) return;
   NXC.disable(); await encRewrite(); renderEnc(); toast('⟦Encryption is off¦Verschlüsselung ist aus⟧');
@@ -4015,7 +4144,7 @@ function buildPdf(pgs){
   obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2,()=>push(`<< /Type /Pages /Count ${N} /Kids [${pgs.map((_,i)=>`${3+3*i} 0 R`).join(' ')}] >>`));
   pgs.forEach((q,i)=>{
-    const W=(q.w*.75).toFixed(2), H=(q.h*.75).toFixed(2), cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    const k=.75/(q.s||1), W=(q.w*k).toFixed(2), H=(q.h*k).toFixed(2), cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
     obj(3+3*i,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${5+3*i} 0 R >> >> /Contents ${4+3*i} 0 R >>`));
     obj(4+3*i,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(5+3*i,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${q.w} /Height ${q.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${q.jpg.length} >>\nstream\n`); push(q.jpg); push('\nendstream');});

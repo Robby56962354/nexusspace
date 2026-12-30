@@ -8,6 +8,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import time
 import unittest
 
@@ -97,15 +98,25 @@ class AppTest(unittest.TestCase):
         self.p.fill('#nxLock .p1', passwort)
         self.p.click('#nxLock .ok')
 
-    def verschluesseln(self, passwort):
+    def verschluesseln(self, passwort, hinweis=''):
         """Verschlüsselung über die Einstellungen einschalten, wie ein Mensch es tut."""
         self.p.evaluate('() => { encSet(); }')
         self.p.wait_for_selector('#nxLock .p2:not([hidden])')
         self.p.fill('#nxLock .p1', passwort)
         self.p.fill('#nxLock .p2', passwort)
+        self.p.fill('#nxLock .hn', hinweis)
         self.p.click('#nxLock .ok')
+        code = self.code_bestaetigen()
         self.warte_auf(lambda: self.p.evaluate("() => NXC.on() && NXC.isEnv(localStorage.getItem('nexusspace-v1'))") and (not self.dienst or 'nxenc' in self.d.doc()), 'Datei verschlüsselt', 15)
         self.p.wait_for_timeout(500)
+        return code
+
+    def code_bestaetigen(self):
+        self.p.wait_for_selector('#nxCode')
+        code = self.p.inner_text('#nxCode .code').replace('\n', '-')
+        self.p.check('#nxCode .chk')
+        self.p.click('#nxCode .ok')
+        return code
 
 
 class BeschaedigteDatei(AppTest):
@@ -348,6 +359,210 @@ class Verschluesselung(AppTest):
         self.assertIn('nxenc', self.d.doc())
         self.assertEqual(self.kopien(), [])
         self.assertEqual(self.fehler, [])
+
+
+class PasswortVergessen(AppTest):
+    """Wiederherstellungscode, Notfallblatt und Hinweis."""
+    huelle = Verschluesselung.huelle
+
+    def start(self, hinweis=''):
+        self.auf()
+        self.neue_notiz('streng geheim')
+        self.warte_auf(lambda: texte(self.d.doc()) == ['streng geheim'], 'gespeichert')
+        return self.verschluesseln('altes passwort', hinweis)
+
+    def mit_code(self, code):
+        self.p.wait_for_selector('#nxLock .fg')
+        if not self.p.is_visible('#nxLock .rc'):
+            self.p.click('#nxLock .fg')
+        self.p.fill('#nxLock .rc', code)
+        self.p.click('#nxLock .ok')
+
+    def neues_passwort(self, pw):
+        self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.p.fill('#nxLock .p1', pw)
+        self.p.fill('#nxLock .p2', pw)
+        self.p.click('#nxLock .ok')
+        return self.code_bestaetigen()
+
+    def neues_geraet(self):
+        """Nur die Notizdatei bleibt, das Browser-Profil ist leer."""
+        self.zu()
+        self.d.stop()
+        shutil.rmtree(os.path.join(self.d.tmp, 'profil'))
+
+    def test_code_und_neues_passwort(self):
+        code = self.start()
+        self.assertRegex(code, r'^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{4}$')
+        for ordner, _, namen in os.walk(self.d.data):
+            for n in namen:
+                with open(os.path.join(ordner, n), 'rb') as f:
+                    roh = f.read()
+                self.assertNotIn(code.encode(), roh)
+                self.assertNotIn(code.replace('-', '').encode(), roh)
+        self.assertNotIn(code, self.p.evaluate('JSON.stringify(localStorage)'))
+        self.neustart()
+        roh = self.d.lies()
+        self.mit_code(code.lower().replace('-', ' ').replace('0', 'o').replace('1', 'l'))
+        neu = self.neues_passwort('neues passwort')
+        self.assertNotEqual(neu, code)
+        self.warte_auf(lambda: self.d.lies() != roh and 'nxenc' in self.d.doc(), 'mit neuem Schlüssel gespeichert')
+        self.assertEqual(self.p.evaluate(NOTIZEN), ['streng geheim'])
+        self.p.wait_for_timeout(500)
+        self.neues_geraet()
+        self.auf()
+        self.entsperren('altes passwort')
+        self.warte_auf(lambda: 'Wrong' in self.p.inner_text('#nxLock .err'), 'altes Passwort gilt nicht mehr')
+        self.mit_code(code)
+        self.warte_auf(lambda: 'does not belong' in self.p.inner_text('#nxLock .err'), 'alter Code gilt nicht mehr')
+        self.p.click('#nxLock .fg')
+        self.entsperren('neues passwort')
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'neues Passwort gilt')
+        self.neues_geraet()
+        self.auf()
+        self.mit_code(neu)
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'neuer Code gilt, auch auf einem neuen Gerät')
+        self.assertEqual(self.fehler, [])
+        self.assertEqual(self.kopien(), [])
+
+    def test_abbrechen_aendert_nichts(self):
+        code = self.start()
+        self.neustart()
+        roh = self.d.lies()
+        self.mit_code(code)
+        self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.p.fill('#nxLock .p1', 'neues passwort')
+        self.p.fill('#nxLock .p2', 'neues passwort')
+        self.p.click('#nxLock .ok')
+        self.p.wait_for_selector('#nxCode')
+        self.assertTrue(self.p.is_disabled('#nxCode .ok'), 'erst nach dem Häkchen')
+        self.p.click('#nxCode .c')
+        self.warte_auf(lambda: any('old password still applies' in f for f in self.fragen), 'Hinweis')
+        self.neue_notiz('danach')
+        self.warte_auf(lambda: self.d.lies() != roh, 'gespeichert')
+        self.assertEqual(self.d.doc()['salt'], json.loads(roh)['salt'])
+        self.assertEqual(self.d.doc()['rec'], json.loads(roh)['rec'])
+        self.neustart()
+        self.entsperren('altes passwort')
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim', 'danach'], 'altes Passwort gilt weiter')
+
+    def test_falsche_codes(self):
+        code = self.start()
+        self.neustart()
+        roh = self.d.lies()
+        ohne = code.replace('-', '')
+        for i in (0, 13, 27):
+            falsch = ohne[:i] + ('A' if ohne[i] != 'A' else 'B') + ohne[i + 1:]
+            self.mit_code(falsch)
+            self.assertIn('typo', self.p.inner_text('#nxLock .err'))
+        self.mit_code(ohne[:-3])
+        self.assertIn('28', self.p.inner_text('#nxLock .err'))
+        fremd = self.p.evaluate("async () => (await NXC.prepare('irgendein passwort', '')).code")
+        self.mit_code(fremd)
+        self.warte_auf(lambda: 'does not belong' in self.p.inner_text('#nxLock .err'), 'fremder Code')
+        self.assertEqual(self.p.evaluate(NOTIZEN), [])
+        self.assertEqual(self.d.lies(), roh)
+        self.mit_code(code)
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'richtiger Code')
+
+    def test_hinweis(self):
+        self.start('Urlaub <b>2019</b>')
+        self.neustart()
+        self.p.wait_for_selector('#nxLock .p1')
+        self.assertFalse(self.p.is_visible('#nxLock .hi'), 'erst nach einem falschen Versuch')
+        self.entsperren('falsch falsch')
+        self.warte_auf(lambda: self.p.is_visible('#nxLock .hi'), 'Hinweis')
+        self.assertEqual(self.p.inner_text('#nxLock .hi'), 'Your hint: Urlaub <b>2019</b>')
+
+    def test_hinweis_ohne_passwort(self):
+        self.auf()
+        self.p.evaluate('() => { encSet(); }')
+        self.p.wait_for_selector('#nxLock .p2:not([hidden])')
+        self.p.fill('#nxLock .p1', 'Mein Passwort')
+        self.p.fill('#nxLock .p2', 'Mein Passwort')
+        self.p.fill('#nxLock .hn', 'es ist mein passwort!')
+        self.p.click('#nxLock .ok')
+        self.assertIn('must not contain', self.p.inner_text('#nxLock .err'))
+        self.assertFalse(self.p.evaluate('NXC.on()'))
+
+    def test_alte_datei_ohne_code(self):
+        """Datei aus 1.7.x: öffnet mit dem Passwort, ein Code lässt sich nachträglich erstellen."""
+        self.d.schreibe(self.huelle(board('von früher'), 'altes passwort', 600000))
+        self.auf()
+        self.p.wait_for_selector('#nxLock .fg')
+        self.p.click('#nxLock .fg')
+        self.assertIn('no recovery code', self.p.inner_text('#nxLock .t'))
+        self.assertFalse(self.p.is_visible('#nxLock .rc'))
+        self.p.click('#nxLock .fg')
+        self.entsperren('altes passwort')
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['von früher'], 'offen')
+        self.p.wait_for_timeout(500)
+        self.p.evaluate('() => { renderEnc(); encRenew(); }')
+        self.p.wait_for_selector('#nxLock .p1')
+        self.entsperren('falsch falsch')
+        self.warte_auf(lambda: 'Wrong' in self.p.inner_text('#nxLock .err'), 'Passwort wird geprüft')
+        self.entsperren('altes passwort')
+        code = self.code_bestaetigen()
+        self.warte_auf(lambda: 'rec' in self.d.doc(), 'gespeichert')
+        self.p.wait_for_timeout(500)
+        self.neues_geraet()
+        self.auf()
+        self.mit_code(code)
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['von früher'], 'mit Code offen')
+
+    def test_format_bleibt_lesbar(self):
+        """Eine Datei mit Code lässt sich wie bisher nur mit dem Passwort öffnen (so liest sie 1.7.x), unabhängig vom Code der App."""
+        self.start('Hinweis')
+        env = self.d.doc()
+        self.assertEqual((env['nxenc'], env['kdf'], env['iter']), (1, 'PBKDF2-SHA256', 600000))
+        klar = self.p.evaluate("""async ([env, pw]) => {
+          const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+          const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+          const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: ub(env.salt), iterations: env.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+          return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: ub(env.iv)}, key, ub(env.ct))); }""", [env, 'altes passwort'])
+        self.assertEqual(texte(json.loads(klar)), ['streng geheim'])
+
+    def test_kaputter_zusatz(self):
+        """Unsinn in rec oder hint sperrt niemanden aus: das Passwort gilt weiter."""
+        self.start()
+        gut = self.d.doc()
+        for rec in (None, 5, {}, {'v': 2, 'salt': 'AA==', 'iv': 'AA==', 'k': 'AA=='}, {'v': 1, 'salt': '%', 'iv': '%', 'k': '%'}):
+            with self.subTest(rec=rec):
+                self.neues_geraet()
+                self.d.schreibe({**gut, 'rec': rec, 'hint': ['x']})
+                self.auf()
+                self.p.wait_for_selector('#nxLock .fg')
+                self.p.click('#nxLock .fg')
+                if self.p.is_visible('#nxLock .rc'):
+                    self.p.fill('#nxLock .rc', self.p.evaluate("async () => (await NXC.prepare('irgendein passwort', '')).code"))
+                    self.p.click('#nxLock .ok')
+                    self.warte_auf(lambda: 'does not belong' in self.p.inner_text('#nxLock .err'), 'Meldung')
+                self.p.click('#nxLock .fg')
+                self.entsperren('altes passwort')
+                self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'offen')
+
+    def test_blatt(self):
+        self.auf()
+        self.p.evaluate('() => { window.print = () => { window.gedruckt = [document.documentElement.className, !!document.querySelector("#nxSheet img").naturalWidth]; }; encSet(); }')
+        self.p.fill('#nxLock .p1', 'mein passwort')
+        self.p.fill('#nxLock .p2', 'mein passwort')
+        self.p.click('#nxLock .ok')
+        self.p.wait_for_selector('#nxCode')
+        with self.p.expect_download() as dl:
+            self.p.click('#nxCode .sv')
+        self.assertEqual(dl.value.suggested_filename, 'NexusSpace emergency sheet.pdf')
+        with open(dl.value.path(), 'rb') as f:
+            pdf = f.read()
+        self.assertTrue(pdf.startswith(b'%PDF-1.4'))
+        self.assertIn(b'/MediaBox [0 0 595.50 842.25]', pdf)
+        self.p.click('#nxCode .pr')
+        self.warte_auf(lambda: self.p.evaluate('window.gedruckt'), 'gedruckt')
+        self.assertIn('nxsheet', self.p.evaluate('window.gedruckt')[0])
+        self.assertTrue(self.p.evaluate('window.gedruckt')[1])
+        self.p.evaluate("dispatchEvent(new Event('afterprint'))")
+        self.assertFalse(self.p.evaluate("!!document.querySelector('#nxSheet')"))
+        self.assertEqual(self.fehler, [])
+
 
 
 class SchnellesSchliessen(AppTest):
@@ -962,6 +1177,58 @@ class ZweiFensterWeb(ZweiFenster, AppTest):
         self.d.weg()
         self.d = WebSeite()
         self.addCleanup(self.d.weg)
+
+
+class PasswortVergessenWeb(AppTest):
+    """Dasselbe ohne Notizdatei: nach dem Code muss auch in der Web-Version die Frage nach dem neuen Passwort kommen."""
+    dienst = False
+    mit_code = PasswortVergessen.mit_code
+    neues_passwort = PasswortVergessen.neues_passwort
+
+    def setUp(self):
+        super().setUp()
+        self.d.weg()
+        self.d = WebSeite()
+        self.addCleanup(self.d.weg)
+
+    def test_code_und_neues_passwort(self):
+        self.auf()
+        self.neue_notiz('streng geheim')
+        code = self.verschluesseln('altes passwort')
+        self.neustart()
+        self.mit_code(code)
+        neu = self.neues_passwort('neues passwort')
+        self.p.wait_for_timeout(1500)
+        self.neustart()
+        self.mit_code(neu)
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'neuer Code gilt')
+        self.neustart()
+        self.entsperren('neues passwort')
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'neues Passwort gilt')
+        self.assertEqual(self.fehler, [])
+
+    def test_alte_backups_nach_dem_wechsel(self):
+        """Backups im Programm werden beim Wechsel mitgenommen, eine exportierte Datei öffnet mit altem Code."""
+        self.auf()
+        self.neue_notiz('streng geheim')
+        code = self.verschluesseln('altes passwort')
+        export = self.p.evaluate('() => NXC.seal(JSON.stringify(doc()))')
+        self.p.evaluate('() => backupNow(true)')
+        self.neustart()
+        self.mit_code(code)
+        self.neues_passwort('neues passwort')
+        self.p.wait_for_timeout(1500)
+        self.neustart()
+        self.entsperren('neues passwort')
+        self.warte_auf(lambda: self.p.evaluate(NOTIZEN) == ['streng geheim'], 'offen')
+        self.assertTrue(self.p.evaluate("""async () => { const l = await idbGet('backups'); for (const b of l) if (!NXC.knows(NXC.envOf(b.json))) return false; return l.length > 0; }"""))
+        salz = self.p.evaluate("JSON.parse(localStorage.getItem('nexusspace-v1')).salt")
+        self.p.evaluate("e => { window.erg = null; NXC.open(e).then(t => { window.erg = JSON.parse(t).pages[0].items.map(i => i.text); }); }", export)
+        self.mit_code(code)
+        self.warte_auf(lambda: self.p.evaluate('window.erg') == ['streng geheim'], 'alter Export mit altem Code')
+        self.p.wait_for_timeout(600)
+        self.assertFalse(self.p.is_visible('#nxLock'), 'fremde Datei fragt nicht nach neuem Passwort')
+        self.assertEqual(self.p.evaluate("JSON.parse(localStorage.getItem('nexusspace-v1')).salt"), salz)
 
 
 if __name__ == '__main__':

@@ -114,7 +114,7 @@ Now open `http://localhost:8080` in your browser.
 
 ## Your data
 
-Your notes stay on your device, and Windows asks on the first start where to keep them. If you turn on encryption, remember the password well. Nobody can restore it, not even me. All details are in [PRIVACY.md](PRIVACY.md).
+Your notes stay on your device, and Windows asks on the first start where to keep them. If you turn on encryption, keep the recovery code safe. With it you can choose a new password if you forget the old one. Without password and code nobody can open your notes, not even me. All details are in [PRIVACY.md](PRIVACY.md).
 
 <details>
 <summary><b>Build it yourself</b></summary>

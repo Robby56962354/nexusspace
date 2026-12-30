@@ -44,7 +44,10 @@ Settings → Data → Encryption → Turn on. You choose the password (at least 
 
 - Method: AES-GCM with 256 bits, key derived from the password with PBKDF2-SHA256, 600,000 iterations and a random salt. Uses the Web Crypto interface of the browser or WebView2.
 - Encrypted: the notes file, all new backups (content), the notes in browser storage (localStorage), `.nx` files (including attachments inside them) and the JSON export.
-- The password is **not stored anywhere**. NexusSpace asks for it at start. **Forgotten password = lost data.**
+- The password is **not stored anywhere**. NexusSpace asks for it at start. **Forgotten password and no recovery code = lost data.**
+- **Recovery code:** when you set a password, the app shows a random code once (130 bits). It is not stored. The file only holds the key once more, encrypted with this code (HKDF-SHA256, AES-GCM), so you can open your notes with the code and choose a new password. Anyone who has the code and a file of yours can read your notes. A new password or a new code makes the previous code useless for newly saved notes, older copies still open with it.
+- **Emergency sheet:** a PDF or print with the code. It is created on your device and sent nowhere.
+- **Hint (optional):** saved unencrypted in the notes file, in backups, `.nx` files and the JSON export.
 - When you turn it on, the backups inside the app are encrypted again. You can have old backup files in the data folder deleted.
 
 Not encrypted:

@@ -44,7 +44,10 @@ Einstellungen → Daten → Verschlüsselung → Einschalten. Du legst das Passw
 
 - Verfahren: AES-GCM mit 256 Bit, Schlüssel aus dem Passwort per PBKDF2-SHA256 mit 600 000 Durchläufen und zufälligem Salt. Umgesetzt mit der Web-Crypto-Schnittstelle des Browsers bzw. von WebView2.
 - Verschlüsselt werden: die Notizdatei, alle neuen Backups (Inhalt), die Notizen im Browser-Speicher (localStorage), `.nx`-Dateien (inkl. darin enthaltener Anhänge) und der JSON-Export.
-- Das Passwort wird **nirgends gespeichert**. Beim Start fragt NexusSpace danach. **Passwort vergessen = Daten verloren.**
+- Das Passwort wird **nirgends gespeichert**. Beim Start fragt NexusSpace danach. **Passwort vergessen und kein Wiederherstellungscode = Daten verloren.**
+- **Wiederherstellungscode:** Beim Festlegen des Passworts zeigt die App einmal einen zufälligen Code (130 Bit). Er wird nicht gespeichert. In der Datei steht nur der Schlüssel noch einmal, verschlüsselt mit diesem Code (HKDF-SHA256, AES-GCM). So öffnest du deine Notizen mit dem Code und legst ein neues Passwort fest. Wer den Code und eine Datei von dir hat, kann deine Notizen lesen. Nach einem neuen Passwort oder neuen Code gilt der bisherige Code nicht mehr für neu gespeicherte Notizen, ältere Kopien öffnet er weiter.
+- **Notfallblatt:** ein PDF oder Ausdruck mit dem Code. Es entsteht auf deinem Gerät und wird nirgendwohin gesendet.
+- **Hinweis (freiwillig):** steht unverschlüsselt in der Notizdatei, in Backups, `.nx`-Dateien und im JSON-Export.
 - Beim Einschalten werden die Backups im Programm neu verschlüsselt. Alte Backup-Dateien im Datenordner kannst du dabei löschen lassen.
 
 Nicht verschlüsselt werden:
