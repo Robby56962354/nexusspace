@@ -1,0 +1,51 @@
+# Only for testing the updater on this branch, not for main: two setups with a throwaway key,
+# the older one looks for updates on http://127.0.0.1:8899/releases instead of GitHub.
+name: Updater test
+
+on:
+  push:
+    branches: [feature/updater]
+
+permissions:
+  contents: read
+
+jobs:
+  setups:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: command -v makensis || ls "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
+      - name: Throwaway key and local release page
+        run: |
+          openssl genrsa -out ../test-key.pem 3072
+          python -c "import sys; sys.path.insert(0,'tools'); import update; update.write_key('../test-key.pem')"
+          sed -i 's#https://github.com/Robby56962354/nexusspace/releases#http://127.0.0.1:8899/releases#' windows/Updater.cs linux/nexusspace.py
+      - name: Older version
+        run: |
+          dotnet build windows -c Release
+          python tools/build.py --release
+          mkdir -p out && cp dist/github/NexusSpace-Windows-Setup.exe out/Setup-1.7.4-test.exe
+          cp dist/github/NexusSpace-Windows-portable.zip out/portable-1.7.4-test.zip
+      - name: Newer version, signed
+        run: |
+          sed -i 's/1\.7\.4/1.7.5/g' app/src/NexusSpace.html windows/NexusSpace.csproj
+          dotnet build windows -c Release
+          python tools/build.py --release
+          python -c "import sys; sys.path.insert(0,'tools'); import update; update.FILES=('NexusSpace-Windows-Setup.exe','NexusSpace-Arch-Linux.zip'); update.sign('../test-key.pem')"
+          mkdir -p out/release && cp dist/github/* out/release/
+          rm ../test-key.pem
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Updater-test
+          path: out
