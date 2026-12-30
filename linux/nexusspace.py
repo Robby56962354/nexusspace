@@ -60,7 +60,9 @@ def write_private(path, text):
 
 
 def tighten(path):
-    """Rechte von STATE samt Chromium-Profil auf 700/600 setzen (auch für Dateien, die Chromium anlegt)."""
+    """Rechte von STATE samt Chromium-Profil auf 700/600 setzen (auch für Dateien, die Chromium anlegt).
+    Das installierte Programm liegt auch dort und muss ausführbar bleiben, sonst startet es nur einmal."""
+    program = os.path.join(path, 'app', 'nexusspace.py')
     for dp, dirs, files in os.walk(path):
         for n in dirs:
             try:
@@ -69,8 +71,9 @@ def tighten(path):
                 pass
         for n in files:
             try:
-                if not os.path.islink(os.path.join(dp, n)):
-                    os.chmod(os.path.join(dp, n), 0o600)
+                f = os.path.join(dp, n)
+                if not os.path.islink(f):
+                    os.chmod(f, 0o700 if f == program else 0o600)
             except OSError:
                 pass
     try:

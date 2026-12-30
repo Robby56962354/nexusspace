@@ -6,12 +6,15 @@ import base64
 import http.server
 import json
 import os
+import shutil
 import socket
+import subprocess
+import sys
 import threading
 import time
 import unittest
 
-from tests.umgebung import Dienst, board
+from tests.umgebung import ROOT, Dienst, board
 
 
 class DienstTest(unittest.TestCase):
@@ -257,6 +260,75 @@ class Ollama(DienstTest):
         self.assertEqual(self.d.bridge('http\n1\nPOST\nhttp://localhost:11434/api/chat\n{"a":1}'), 'http\n1\n200\nok')
         self.assertTrue(self.d.bridge('http\n2\nGET\nhttp://127.0.0.1:11434/api/weg\n').startswith('http\n2\n302\n'))
         self.assertEqual(gesehen, [('/api/chat', b'{"a":1}'), '/api/weg'])
+
+
+class Installation(DienstTest):
+    """install.sh in einem eigenen HOME, danach wie über das App-Menü gestartet."""
+
+    def setUp(self):
+        super().setUp()
+        self.env = self.d.umgebung()
+        paket = os.path.join(self.d.tmp, 'paket')
+        os.makedirs(paket)
+        for ordner, namen in (('linux', ('install.sh', 'nexusspace.py', 'nexusspace.png')),
+                              ('app', ('NexusSpace.html', 'NexusSpace.de.html')),
+                              ('.', ('LICENSE', 'THIRD-PARTY-NOTICES.md', 'PRIVACY.md', 'DATENSCHUTZ.md'))):
+            for n in namen:
+                shutil.copy(os.path.join(ROOT, ordner, n), paket)
+        # Ersatzbefehle, damit install.sh nichts nachinstallieren will
+        stubs = os.path.join(self.d.tmp, 'bin')
+        os.makedirs(stubs)
+        for n in ('chromium', 'xdg-open', 'notify-send', 'sudo'):
+            with open(os.path.join(stubs, n), 'w') as f:
+                f.write('#!/bin/sh\nexit 0\n')
+            os.chmod(os.path.join(stubs, n), 0o755)
+        self.env['PATH'] = stubs + os.pathsep + self.env['PATH']
+        subprocess.run(['bash', os.path.join(paket, 'install.sh')], env=self.env, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.state = os.path.join(self.d.tmp, 'share', 'nexusspace')
+        self.programm = os.path.join(self.state, 'app', 'nexusspace.py')
+
+    def einmal(self, befehl):
+        token = os.path.join(self.state, 'token')
+        if os.path.exists(token):
+            os.remove(token)
+        p = subprocess.Popen(befehl, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(200):
+                if os.path.exists(token):
+                    try:
+                        socket.create_connection(('127.0.0.1', self.d.port), 1).close()
+                        return
+                    except OSError:
+                        pass
+                self.assertIsNone(p.poll(), 'Programm hat sich beendet')
+                time.sleep(0.05)
+            self.fail('Programm startet nicht')
+        finally:
+            p.terminate()
+            p.wait(10)
+
+    def test_startet_mehrmals(self):
+        for _ in range(3):
+            self.einmal([self.programm])
+        self.assertEqual(os.stat(self.programm).st_mode & 0o777, 0o700)
+
+    def test_gesperrtes_programm_wird_repariert(self):
+        """1.6.8 bis 1.7.1 nahmen dem Programm das Ausführrecht. Ein Start über python3 oder das AppImage gibt es zurück."""
+        os.chmod(self.programm, 0o600)
+        self.einmal([sys.executable, self.programm])
+        self.einmal([self.programm])
+
+    def test_andere_dateien_bleiben_privat(self):
+        profil = os.path.join(self.state, 'chromium')
+        os.makedirs(profil, exist_ok=True)
+        geheim = os.path.join(profil, 'Cookies')
+        with open(geheim, 'w') as f:
+            f.write('x')
+        os.chmod(geheim, 0o755)
+        self.einmal([self.programm])
+        self.assertEqual(os.stat(geheim).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(self.state).st_mode & 0o777, 0o700)
 
 
 if __name__ == '__main__':
