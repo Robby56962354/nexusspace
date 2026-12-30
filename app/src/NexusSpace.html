@@ -232,7 +232,7 @@ body.nomotion :is(.ui,.note,.card,#menu,#ctx,#toast,.btn,.ib){animation:none!imp
 .wd i{display:block;width:18px;background:var(--text);border-radius:9px}
 .wd.on{background:var(--panel2)}
 #zoom{left:14px;bottom:14px}
-#zoom span:not(.sep){min-width:46px;text-align:center;color:var(--muted);font-size:12px}
+#zoom #zl{min-width:46px;padding:0;border:0;background:none;align-self:stretch;text-align:center;color:var(--muted);font-size:12px}
 #pages{display:flex;gap:2px;max-width:34vw;overflow-x:auto;scrollbar-width:none;align-items:center}
 #pages::-webkit-scrollbar{display:none}
 .pg{height:32px;padding:0 12px;border-radius:9px;display:flex;align-items:center;white-space:nowrap;color:var(--muted);cursor:pointer;font-size:13px;user-select:none;border:1px solid transparent}
@@ -541,7 +541,7 @@ body{background:
 .doc .dpaper{background:#ecebe6}
 
 /* Leiste unten, Zoom */
-#zoom span:not(.sep){color:#9a9aa6}
+#zoom #zl{color:#9a9aa6}#zoom #zl:hover{color:#fff}
 .sw.on{box-shadow:0 0 0 2px #060608 inset,0 0 12px color-mix(in srgb,var(--c) 60%,transparent)}
 
 /* .nx-Datei-Anzeige */
@@ -594,7 +594,7 @@ body{background:
 
 .ui.vert .sep,.ui.vert .hsep,#tools.vert .hsep{width:26px;height:1px;margin:3px auto}
 #tools.horiz .hsep,#zoom.horiz .sep,#top.horiz .sep,.ui.horiz .sep,.ui.horiz .hsep{width:1px;height:26px;margin:auto 4px}
-#zoom.vert #zl{min-width:0;font-size:11px}
+#zoom.vert #zl{min-width:0;padding:4px 0;font-size:11px}
 #tools,#zoom,#top{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 #srch input{-webkit-user-select:text;user-select:text}
 .ui.reorder>*:not(.lift){transition:transform .15s}
@@ -1071,7 +1071,7 @@ html[data-skin=hud] .pg{border-radius:3px;font-weight:600;letter-spacing:.6px;te
 html[data-skin=hud] .pg.on{background:var(--hc);border-color:var(--hc);color:#02121c;box-shadow:0 0 12px rgba(41,182,246,.5)}
 html[data-skin=hud] #nxChip{border-radius:4px;border-color:var(--hl);background:rgba(2,8,14,.5)}
 html[data-skin=hud] #nxChip svg{color:var(--hc2)}
-html[data-skin=hud] #zoom #zl,html[data-skin=hud] #zoom span:not(.sep){color:var(--amber);font-weight:600;font-variant-numeric:tabular-nums}
+html[data-skin=hud] #zoom #zl{color:var(--amber);font-weight:600;font-variant-numeric:tabular-nums}
 html[data-skin=hud] .hsep,html[data-skin=hud] .sep{background:var(--hl)}
 html[data-skin=hud] .dgrip{border-radius:3px}html[data-skin=hud] .dgrip:not(:hover) i{background:var(--hc)}
 html[data-skin=hud] #menu .ver{color:var(--hc);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}
@@ -1594,7 +1594,7 @@ html[data-skin=spectrum] .frame.sel::before{border-radius:var(--r-fs)}
   <button class="ib" id="redo" data-ic="redo" title="⟦Redo (Ctrl+Y)¦Wiederholen (Strg+Y)⟧"></button>
   <span class="sep"></span>
   <button class="ib" id="zo" data-ic="minus" title="⟦Zoom out (−)¦Verkleinern (−)⟧"></button>
-  <span id="zl">100%</span>
+  <button id="zl" title="⟦Reset zoom to 100%¦Zoom auf 100 % zurücksetzen⟧">100%</button>
   <button class="ib" id="zi" data-ic="plus" title="⟦Zoom in (+)¦Vergrößern (+)⟧"></button>
   <button class="ib" id="zf" data-ic="fit" title="⟦Show all (0)¦Alles anzeigen (0)⟧"></button>
   <button class="ib" id="zfs" data-ic="full" title="⟦Full screen (F11)¦Vollbild (F11)⟧"></button>
@@ -3611,6 +3611,7 @@ let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('s
 $('#undo').onclick=undo; $('#redo').onclick=redo;
 $('#zi').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1.25);
 $('#zo').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,.8);
+$('#zl').onclick=()=>{zoomAt(innerWidth/2,innerHeight/2,1/S.view.z);S.view.z=1;};   // z=1: ohne Rundungsrest genau 100 %
 function setClean(c){
   document.body.classList.toggle('clean',c); window.nxDockLayout&&nxDockLayout();
   try{localStorage.setItem('nexus-clean',c?'1':'')}catch(e){}

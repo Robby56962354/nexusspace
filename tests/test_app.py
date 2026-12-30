@@ -1236,6 +1236,44 @@ class PasswortVergessenWeb(AppTest):
         self.assertEqual(self.p.evaluate("JSON.parse(localStorage.getItem('nexusspace-v1')).salt"), salz)
 
 
+class ZoomZuruecksetzen(AppTest):
+    """Klick auf die Prozentanzeige: genau 100 %, die Fenstermitte bleibt, die Tastatur bleibt wie sie war."""
+    ANSICHT = '({z: S.view.z, x: (innerWidth / 2 - S.view.x) / S.view.z, y: (innerHeight / 2 - S.view.y) / S.view.z})'
+
+    def test_klick_auf_die_prozentanzeige(self):
+        self.auf()
+        for z in (.25, .49, .8, 1.25, 1.9531, 3):
+            with self.subTest(z=z):
+                self.p.evaluate('z => { S.view = {...S.view, x: 137, y: -58, z}; applyView(); }', z)
+                vorher = self.p.evaluate(self.ANSICHT)
+                self.p.click('#zl')
+                nachher = self.p.evaluate(self.ANSICHT)
+                self.assertEqual(nachher['z'], 1)
+                self.assertEqual(self.p.inner_text('#zl'), '100%')
+                self.assertAlmostEqual(nachher['x'], vorher['x'], places=6)
+                self.assertAlmostEqual(nachher['y'], vorher['y'], places=6)
+        self.assertEqual(self.fehler, [])
+
+    def test_tastatur_nach_dem_klick(self):
+        self.auf()
+        for knopf in ('#zi', '#zo', '#zl'):
+            with self.subTest(knopf=knopf):
+                self.p.click('#zi')
+                self.p.click(knopf)
+                vorher = self.p.evaluate('({...S.view})')
+                self.p.mouse.move(600, 400)
+                self.p.keyboard.down('Space')
+                self.p.mouse.down()
+                self.p.mouse.move(660, 430, steps=4)
+                self.p.mouse.up()
+                self.p.keyboard.up('Space')
+                nachher = self.p.evaluate('({...S.view})')
+                self.assertEqual([round(nachher[k] - vorher[k], 6) for k in 'xyz'], [60, 30, 0], 'Leertaste verschiebt nur')
+                for versteckt in (True, False):
+                    self.p.keyboard.press('Tab')
+                    self.assertEqual(self.p.evaluate("document.body.classList.contains('clean')"), versteckt, 'Tab blendet die Leisten um')
+
+
 class Updates(AppTest):
     """Frage beim ersten Start, Suche höchstens einmal am Tag, Installation nur nach dem Klick."""
     vorab = FERTIG.replace('"upd":0,', '')
