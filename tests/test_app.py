@@ -144,9 +144,11 @@ class BeschaedigteDatei(AppTest):
         self.auf()
         self.neue_notiz('aus dem Browser')
         self.warte_auf(lambda: 'aus dem Browser' in texte(self.d.doc()), 'gespeichert')
-        self.zu()
+        # Browser offen lassen: Chromium schreibt seinen Speicher erst verzögert auf die Platte
+        self.p.close()
+        self.d.stop()
         roh = self.d.schreibe(self.d.lies()[:40])
-        self.neustart()
+        self.auf()
         self.pruefe_kopie(roh)
         self.warte_auf(lambda: 'aus dem Browser' in texte(self.d.doc()), 'Stand aus dem Browser wiederhergestellt')
 
