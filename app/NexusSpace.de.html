@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-6/SmYObo4y2hmrXo/hcRY5uoP9QcaghipLt8o4gm+j0=' 'sha256-7ZyOYgPXfaU1ntLaJmbmqBHnHNoUYRjkYF9QZ/fqWAU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-VFH7JDJRqBmBCpqvmWql0Gzfw0ulnO4QFRtM5spJrWQ=' 'sha256-7ZyOYgPXfaU1ntLaJmbmqBHnHNoUYRjkYF9QZ/fqWAU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3944,7 +3944,8 @@ function renderEnc(){
   $('#sEncRec').hidden=!on; $('#sEncRec').textContent=NXC.hasCode()?'Neuer Wiederherstellungscode …':'Wiederherstellungscode erstellen …';
 }
 async function encRewrite(was){   // was: vorher schon verschlüsselt, nur Passwort oder Code sind neu
-  save(); try{await fsWrite();}catch(e){}
+  save(); if(NATIVE) await natFlush();   // die Notizdatei sofort mit dem neuen Schlüssel schreiben, nicht erst nach der üblichen Pause
+  try{await fsWrite();}catch(e){}
   try{if(typeof NX!=='undefined'&&NX.mode!=='none') await NX.flush(true);}catch(e){}
   const list=(await idbGet('backups'))||[];
   for(const b of list){try{const p=await NXC.open(b.json); b.h=b.h||NXC.hash(p); b.json=await NXC.seal(p);}catch(e){}}

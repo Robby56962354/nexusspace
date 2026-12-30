@@ -3944,7 +3944,8 @@ function renderEnc(){
   $('#sEncRec').hidden=!on; $('#sEncRec').textContent=NXC.hasCode()?'⟦New recovery code …¦Neuer Wiederherstellungscode …⟧':'⟦Create recovery code …¦Wiederherstellungscode erstellen …⟧';
 }
 async function encRewrite(was){   // was: vorher schon verschlüsselt, nur Passwort oder Code sind neu
-  save(); try{await fsWrite();}catch(e){}
+  save(); if(NATIVE) await natFlush();   // die Notizdatei sofort mit dem neuen Schlüssel schreiben, nicht erst nach der üblichen Pause
+  try{await fsWrite();}catch(e){}
   try{if(typeof NX!=='undefined'&&NX.mode!=='none') await NX.flush(true);}catch(e){}
   const list=(await idbGet('backups'))||[];
   for(const b of list){try{const p=await NXC.open(b.json); b.h=b.h||NXC.hash(p); b.json=await NXC.seal(p);}catch(e){}}

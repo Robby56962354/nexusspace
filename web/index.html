@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-w4O66ypGpK9t3tjc3zMQca/wiNWjoZF7vl6qtWTYpps=' 'sha256-1QyNQKGd098O4qZEXfZ1RmROcthWpHDUzsJu6ELTB2o=' 'sha256-UluG7SzBnj56nQ1qqaHKGljvDwlvRa5ndpl5Z6+rQ3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-1OVhhyBU//VjVQ7QXilzlQ2g3YXUuc8ES+qRUz4HDzM=' 'sha256-1QyNQKGd098O4qZEXfZ1RmROcthWpHDUzsJu6ELTB2o=' 'sha256-UluG7SzBnj56nQ1qqaHKGljvDwlvRa5ndpl5Z6+rQ3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -3968,7 +3968,8 @@ function renderEnc(){
   $('#sEncRec').hidden=!on; $('#sEncRec').textContent=NXC.hasCode()?'New recovery code …':'Create recovery code …';
 }
 async function encRewrite(was){   // was: vorher schon verschlüsselt, nur Passwort oder Code sind neu
-  save(); try{await fsWrite();}catch(e){}
+  save(); if(NATIVE) await natFlush();   // die Notizdatei sofort mit dem neuen Schlüssel schreiben, nicht erst nach der üblichen Pause
+  try{await fsWrite();}catch(e){}
   try{if(typeof NX!=='undefined'&&NX.mode!=='none') await NX.flush(true);}catch(e){}
   const list=(await idbGet('backups'))||[];
   for(const b of list){try{const p=await NXC.open(b.json); b.h=b.h||NXC.hash(p); b.json=await NXC.seal(p);}catch(e){}}
