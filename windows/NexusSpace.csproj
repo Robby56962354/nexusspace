@@ -9,8 +9,8 @@
     <AssemblyName>NexusSpace</AssemblyName>
     <RootNamespace>NexusSpace</RootNamespace>
     <ApplicationIcon>nexusspace.ico</ApplicationIcon>
-    <Version>1.7.1-alpha</Version>
-    <InformationalVersion>1.7.1 Alpha</InformationalVersion>
+    <Version>1.7.2-alpha</Version>
+    <InformationalVersion>1.7.2 Alpha</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>NexusSpace</Product>
     <Description>Whiteboard with notes, connected tasks and folders</Description>
