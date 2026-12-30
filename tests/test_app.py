@@ -11,7 +11,7 @@ import re
 import time
 import unittest
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 from tests.umgebung import ROOT, Dienst, WebSeite, board, texte
 
@@ -789,12 +789,22 @@ class ZweiFenster:
                         p.add_init_script(extra)
                     p.goto(self.d.url, wait_until='commit')
                 self.p = f[0]
-                aktive = lambda: [p for p in f if p.evaluate('NXW.on()')]
+
+                def aktive():
+                    an = []
+                    for p in f:
+                        try:
+                            if p.evaluate('NXW.on()'):
+                                an.append(p)
+                        except Error:       # lädt nach der Übernahme gerade neu
+                            pass
+                    return an
                 self.warte_auf(lambda: len(aktive()) == 1, 'genau ein aktives Fenster')
                 f[0].wait_for_timeout(1000)
                 self.assertEqual(len(aktive()), 1)
+                erstes = aktive()
                 for p in f:
-                    if p not in aktive():
+                    if p not in erstes:
                         p.evaluate("() => { document.querySelector('#nxTwo .btn').click(); }")
                 f[0].wait_for_timeout(3000)
                 self.warte_auf(lambda: len(aktive()) == 1, 'wieder genau eines')
