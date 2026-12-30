@@ -2,15 +2,16 @@
 
 [English](PRIVACY.md) · **Deutsch**
 
-Stand: Version 1.7.3 Alpha
+Stand: Version 1.7.4 Alpha
 
 ## Was NexusSpace **nicht** tut
 
 - Keine Konten, keine Anmeldung bei Dritten, keine Werbung, keine Telemetrie, keine Absturzberichte.
 - Keine Schriften, Skripte oder Bilder aus dem Internet. Alles steckt in der App-Datei.
-- Die App selbst baut keine Verbindung ins Internet auf. Die optionale KI über Ollama ist **nur zum eigenen Rechner** erlaubt (`127.0.0.1` / `localhost`, Port 11434). Andere Adressen werden abgelehnt.
+- Die App baut von sich aus keine Verbindung ins Internet auf, außer für die Suche nach Updates, wenn du sie erlaubst (siehe unten). Die optionale KI über Ollama ist **nur zum eigenen Rechner** erlaubt (`127.0.0.1` / `localhost`, Port 11434). Andere Adressen werden abgelehnt.
 
 Ausnahmen, bei denen doch Daten übers Netz gehen:
+- **Suche nach Updates (Windows und Linux, nur wenn du Ja sagst):** Die App fragt beim Start einmal. Stimmst du zu, liest sie höchstens einmal am Tag eine kleine Datei von der Release-Seite auf GitHub, und wenn du auf „Jetzt suchen“ klickst. Klickst du auf „Jetzt aktualisieren“, lädt sie die neue Version von dort. GitHub sieht dabei wie bei jedem Download deine IP-Adresse und den Programmnamen „NexusSpace“. Notizen, Version oder eine Kennung werden nicht gesendet. Abschalten kannst du das in Einstellungen → Allgemein. Installiert werden nur Dateien mit der Unterschrift des Entwicklers.
 - **Links** in Notizen (nur `http`, `https`, `mailto`) öffnen sich auf Klick im normalen Browser bzw. Mailprogramm. Ab da gelten deren Regeln.
 - Die **Web-Version** lädt die App von dem Server, auf dem du sie gehostet hast (beim ersten Aufruf und bei Updates über den Service Worker `sw.js`). Notizen werden dabei nicht übertragen.
 - Unter Windows zeichnet die **WebView2-Runtime** von Microsoft das Fenster, ein Bestandteil von Windows. Sie kann von sich aus Verbindung zu Microsoft aufnehmen, zum Beispiel für Updates und Sicherheitslisten. NexusSpace schickt dabei keine Notizen mit. Es gelten die Regeln von Microsoft.

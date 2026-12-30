@@ -9,8 +9,8 @@ Needs only the Python standard library.
   nexusspace --toggle   show/hide as scratchpad (Hyprland, special:nexus)
   nexusspace --class    show how Hyprland names the window (for your own window rules)
 """
-import base64, datetime, glob, hashlib, hmac, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time
-import urllib.error, urllib.parse, urllib.request
+import base64, datetime, glob, hashlib, hmac, json, os, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time
+import urllib.error, urllib.parse, urllib.request, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.realpath(__file__))
@@ -34,6 +34,11 @@ WIN_RE = re.compile(r'^(NexusSpace|nexusspace|.*127\.0\.0\.1__.*|.*nexusspace.st
 BROWSERS = ['chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome', 'brave', 'brave-browser', 'microsoft-edge-stable',
             'microsoft-edge', 'vivaldi-stable', 'vivaldi', 'thorium-browser', 'ungoogled-chromium']
 FLATPAKS = ['org.chromium.Chromium', 'com.google.Chrome', 'com.brave.Browser', 'com.microsoft.Edge', 'io.github.ungoogled_software.ungoogled_chromium']
+
+# Updates: öffentlicher Schlüssel (RSA-Modul, base64). Leer = Suche nach Updates ist abgeschaltet. Gesetzt von tools/update.py
+UPDATE_KEY = 'sAO24e+JMRhdUbcfOF4zQZuP9drxUDpAPZ9gyIYKy9sGucrnJ+Yc12xjDM+HxwxXcIbLIT3DSuG0FbmKTy4U6SSkGWPm3Xf2hDNooFcMdHKsDpN79UlsnPqyu95hDDOlIu19oi/8Vtp2v2iJdWuxaIPnevWBDxhxPSANJRz0vyO5BXxX97M4WFD/fiHgqP1DJ41IEJ5oPrHm/1VgGw1kbe+CIe4ZUJ2xApCN8p8L+ZXTtyKS04aZN5KP+W92NqQisIebpoR5NshgfUISmeFQ+RdotgHAHq+LzE1GN8VMvl3bZ+Zy0nNZduTVgxUVTxCMyx6O6TPH8gV2vIxdJ0C95r2pD3rtchbT21K0ygSuFPIQbd0mFRCCpAOCI2rOI1wtUNhnWfu6PlUBhDU3Yb3vXzQswI72GHcxLQkTcpY1jX0Sm7InFSSmzP5M1O0WyUndLrab3l+9x+qSz/1s3CYQcPK+JsWDbWITs0HJfTPd8I17GfVXe3AQ8Q9DN14opmHd'
+RELEASES = 'https://github.com/Robby56962354/nexusspace/releases'
+UPDATE_DIR = os.path.join(STATE, 'update')
 
 os.umask(0o077)  # Notizen, Backups und Anhänge nur für deinen Benutzer lesbar
 for d in (DATEN, ANHAENGE, EXPORTE, BACKUPS, STATE):
@@ -321,6 +326,204 @@ def find_att(aid, name):
     return old if not os.path.lexists(path) and os.path.lexists(old) else path
 
 
+# ---------- Updates ----------
+# Nur auf Anweisung der App (dort muss die Suche erlaubt sein). GitHub bekommt eine normale Abfrage der Datei update.txt,
+# sonst nichts. Installiert wird nur, was mit dem festen Schlüssel unterschrieben und neuer als diese Version ist.
+_update_lock = threading.Lock()
+_update = {}                    # geprüfte Beschreibung und geladene Datei
+RESTART = []                    # Befehl für den Neustart nach dem Update
+
+
+def own_version():
+    with open(os.path.join(APP_DIR, 'NexusSpace.html'), encoding='utf-8') as f:
+        m = re.search(r'<small>Version (\d+)\.(\d+)\.(\d+)', f.read())
+    return tuple(map(int, m.groups()))
+
+
+def update_kind():
+    """'' = keine Suche, 'install' = kann sich selbst ersetzen, 'notify' = nur Hinweis mit Link."""
+    if not UPDATE_KEY:
+        return ''
+    if appimage_file() or (installed() and os.access(APP_DIR, os.W_OK) and shutil.which('bash')):
+        return 'install'
+    return 'notify'
+
+
+def appimage_file():
+    p = os.path.realpath(os.environ.get('APPIMAGE') or '/')
+    here = os.path.realpath(os.environ.get('APPDIR') or '/')
+    ok = here != '/' and APP_DIR.startswith(here + os.sep) and os.path.isfile(p) and os.access(p, os.W_OK) and os.access(os.path.dirname(p), os.W_OK)
+    return p if ok else ''
+
+
+def installed():
+    return APP_DIR == os.path.realpath(os.path.join(STATE, 'app'))
+
+
+def signature_ok(data, sig, key):
+    """RSA mit SHA-256 (PKCS#1 v1.5): die erwartete Nachricht vollständig aufbauen und vergleichen."""
+    try:
+        n = int.from_bytes(base64.b64decode(key, validate=True), 'big')
+        raw = base64.b64decode(sig.strip(), validate=True)
+    except ValueError:
+        return False
+    size = (n.bit_length() + 7) // 8
+    if size < 256 or len(raw) != size or int.from_bytes(raw, 'big') >= n:
+        return False
+    tail = bytes.fromhex('3031300d060960864801650304020105000420') + hashlib.sha256(data).digest()
+    want = b'\x00\x01' + b'\xff' * (size - len(tail) - 3) + b'\x00' + tail
+    return hmac.compare_digest(pow(int.from_bytes(raw, 'big'), 65537, n).to_bytes(size, 'big'), want)
+
+
+def fetch(url, limit, out=None):
+    """Laden mit Obergrenze; mit `out` in eine Datei, dann ist das Ergebnis die Prüfsumme."""
+    req = urllib.request.Request(url, headers={'User-Agent': 'NexusSpace'})
+    h, got, parts = hashlib.sha256(), 0, []
+    with urllib.request.urlopen(req, timeout=20) as r:
+        while True:
+            b = r.read(1 << 16)
+            if not b:
+                break
+            got += len(b)
+            if got > limit:
+                raise ValueError('too large')
+            h.update(b)
+            out.write(b) if out else parts.append(b)
+    return (got, h.hexdigest()) if out else b''.join(parts)
+
+
+def parse_update(text):
+    lines = text.split('\n')
+    if lines[0] != 'nexusspace-update 1':
+        raise ValueError('unknown format')
+    u = {'files': {}}
+    for line in lines[1:]:
+        k, _, v = line.partition(' ')
+        if k in ('version', 'name', 'tag'):
+            u[k] = v
+        elif k == 'file':
+            name, size, sha = v.split(' ')
+            if not re.fullmatch(r'NexusSpace-[A-Za-z0-9_.-]+', name) or not re.fullmatch(r'[0-9a-f]{64}', sha):
+                raise ValueError('bad file line')
+            u['files'][name] = (int(size), sha)
+    if not re.fullmatch(r'\d+\.\d+\.\d+', u['version']) or not re.fullmatch(r'v[a-z0-9.-]+', u['tag']) or len(u['name']) > 40:
+        raise ValueError('bad version')
+    u['num'] = tuple(map(int, u['version'].split('.')))
+    return u
+
+
+def update_check():
+    try:
+        data = fetch(RELEASES + '/latest/download/update.txt', 20000)
+        sig = fetch(RELEASES + '/latest/download/update.txt.sig', 4000)
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and not e.url.endswith('.sig'):       # neueste Version ohne Beschreibung: nichts zu melden
+            return {'state': 'none'}
+        return {'state': 'error', 'msg': f'GitHub: {e.code}'}
+    except (OSError, ValueError) as e:
+        return {'state': 'error', 'msg': T('GitHub could not be reached', 'GitHub ist nicht erreichbar') + f' ({getattr(e, "reason", e)})'}
+    if not signature_ok(data, sig, UPDATE_KEY):
+        return {'state': 'error', 'msg': T('the signature of the update is not valid', 'die Unterschrift des Updates ist ungültig')}
+    try:
+        u = parse_update(data.decode('utf-8'))
+    except (ValueError, KeyError):
+        return {'state': 'error', 'msg': T('the update description is not valid', 'die Beschreibung des Updates ist ungültig')}
+    if u['num'] <= own_version():
+        return {'state': 'none'}
+    _update.clear()
+    _update.update(u)
+    return {'state': 'new', 'name': u['name'], 'can': update_kind() == 'install'}
+
+
+def update_load():
+    """Paket laden und prüfen. Am Programm ändert sich dabei noch nichts."""
+    name = 'NexusSpace-Linux-x86_64.AppImage' if appimage_file() else 'NexusSpace-Arch-Linux.zip'
+    if update_kind() != 'install' or name not in _update.get('files', {}):
+        raise ValueError(T('no package for this installation', 'kein Paket für diese Installation'))
+    size, sha = _update['files'][name]
+    shutil.rmtree(UPDATE_DIR, ignore_errors=True)
+    os.makedirs(UPDATE_DIR)
+    if appimage_file():         # gleicher Ordner, damit das Ersetzen ein einziger Schritt ist
+        fd, path = tempfile.mkstemp(prefix='.nexusspace-', suffix='.part', dir=os.path.dirname(appimage_file()))
+    else:
+        path = os.path.join(UPDATE_DIR, 'paket.zip')
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            got = fetch(f"{RELEASES}/download/{_update['tag']}/{name}", size, f)
+            f.flush()
+            os.fsync(f.fileno())
+        if got != (size, sha):
+            raise ValueError(T('the downloaded file is damaged', 'die geladene Datei ist beschädigt'))
+    except BaseException:
+        os.remove(path)
+        raise
+    _update['path'] = path
+
+
+def update_install():
+    """Notizen sichern, Programm ersetzen. Klappt etwas nicht, bleibt die alte Version."""
+    path = _update.pop('path')
+    with _save_lock:
+        if os.path.exists(DATAFILE):
+            shutil.copy2(DATAFILE, os.path.join(BACKUPS, 'nexusspace-' + datetime.datetime.now().strftime('%Y-%m-%d_%H-%M') + '.json'))
+    img = appimage_file()
+    if img:
+        try:
+            os.chmod(path, os.stat(img).st_mode & 0o777 | 0o100)
+            os.replace(path, img)
+        except OSError:
+            os.remove(path)
+            raise
+        return [img]
+    old, new = os.path.join(UPDATE_DIR, 'alt'), os.path.join(UPDATE_DIR, 'neu')
+    with zipfile.ZipFile(path) as z:
+        z.extractall(new)
+    script = glob.glob(os.path.join(glob.escape(new), '*', 'install.sh'))[0]
+    shutil.copytree(APP_DIR, old)
+    try:
+        p = subprocess.run(['bash', script, '--update'], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        if p.returncode:
+            raise ValueError((p.stderr or p.stdout).strip()[-200:])
+    except BaseException:
+        shutil.copytree(old, APP_DIR, dirs_exist_ok=True)
+        raise
+    shutil.rmtree(UPDATE_DIR, ignore_errors=True)
+    return [os.path.join(APP_DIR, 'nexusspace.py')]
+
+
+def do_update(what):
+    if not UPDATE_KEY:
+        return {'state': 'none'}
+    if what == 'news':
+        open_link(RELEASES + ('/tag/' + _update['tag'] if _update else '/latest'))
+        return None
+    if not _update_lock.acquire(blocking=False):
+        return None             # läuft schon
+    try:
+        if what == 'check':
+            return update_check()
+        if what == 'load':
+            update_load()
+            return {'state': 'ready'}
+        if what == 'restart' and _update.get('path'):
+            RESTART[:] = update_install()
+            QUIT.set()
+            return {'state': 'restart'}
+    except Exception as e:
+        return {'state': 'failed', 'msg': str(getattr(e, 'reason', None) or getattr(e, 'strerror', None) or e)}
+    finally:
+        _update_lock.release()
+    return None
+
+
+def restart_if_updated(srv):
+    if RESTART:
+        srv.server_close()      # Port freigeben, bevor die neue Version startet
+        env = {k: v for k, v in os.environ.items() if k not in ('APPIMAGE', 'APPDIR', 'ARGV0', 'OWD')}
+        subprocess.Popen(RESTART, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def handle(msg):
     cmd, _, rest = msg.partition('\n')
     if cmd == 'save':
@@ -379,6 +582,9 @@ def handle(msg):
                 pass
         _last_backup[0] = 0.0
         return 'toast\n' + T('Old backups deleted', 'Alte Backups gelöscht')
+    elif cmd == 'update':
+        res = do_update(rest.strip())
+        return 'update\n' + json.dumps(res) if res else ''
     elif cmd == 'quit':
         QUIT.set()
     return ''
@@ -402,10 +608,10 @@ def page(want):
             '.catch(function(){if(c==="http"){var p=m.split("\\n");emit("http\\n"+p[1]+"\\n0\\nNexusSpace service not reachable")}'
             'else if({save:1,load:1,keep:1}[c])emit((c==="keep"?"keeperr":c+"err")+"\\nNexusSpace service not reachable")})},'
             'addEventListener:function(t,f){if(t==="message")L.push(f)},removeEventListener:function(){}};'
-            'window.NEXUS_LINUX={data:%s,skin:%s,hyprland:%s};'
+            'window.NEXUS_LINUX={data:%s,skin:%s,hyprland:%s,update:%s};'
             'addEventListener("pagehide",function(){var s=window.nxSnap&&window.nxSnap();if(!s)return;try{navigator.sendBeacon("/bridge?t="+T,new Blob(["save\\n"+s]))}catch(e){}});'
             'setInterval(function(){fetch("/alive?t="+T).catch(function(){})},20000);'
-            '})();</script>') % (json.dumps(TOKEN), json.dumps(DATA), json.dumps(SKIN), json.dumps(HYPR))
+            '})();</script>') % (json.dumps(TOKEN), json.dumps(DATA), json.dumps(SKIN), json.dumps(HYPR), json.dumps(update_kind()))
     html = html.replace("script-src 'self'", f"script-src 'self' 'nonce-{nonce}'", 1)
     return html.replace('<head>', '<head>\n' + shim, 1).encode('utf-8')
 
@@ -672,7 +878,7 @@ def main():
     if nobrowser:
         QUIT.wait()
         srv.shutdown()
-        return
+        return restart_if_updated(srv)
     if browser[1] == 'default':
         # Tab im Standard-Browser: der Dienst endet mit „Beenden“ oder 5 Minuten nach dem Schließen des Tabs
         notify(T('No Chromium found, opening in your default browser. With Chromium, NexusSpace gets its own window.',
@@ -683,7 +889,7 @@ def main():
             pass
         time.sleep(0.5)
         srv.shutdown()
-        return
+        return restart_if_updated(srv)
     prepare_profile(profile_dir(browser))
     proc = subprocess.Popen(browser_cmd(browser, start_address(browser, TOKEN, new_ticket)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -698,6 +904,7 @@ def main():
         proc.terminate()
     time.sleep(0.5)  # letzte Speicherung abwarten
     srv.shutdown()
+    restart_if_updated(srv)
 
 
 if __name__ == '__main__':

@@ -85,6 +85,10 @@ cd NexusSpace-*-Linux
 
 More about it in [linux/README.md](linux/README.md).
 
+## Updates
+
+From version 1.7.4 on, NexusSpace can update itself on Windows and Linux. It asks you once whether it may look for updates. If you agree, it looks on GitHub at most once a day. “Update now” backs up your notes, installs the new version and opens NexusSpace again. The portable version and the web version are replaced by hand.
+
 ## Web
 
 The [web version](https://github.com/Robby56962354/nexusspace/releases/latest/download/NexusSpace-Web.zip) is a finished page without a database. This is how you try it on your own computer:

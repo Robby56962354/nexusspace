@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.4 Alpha
+New: NexusSpace can update itself.
+
+- **Look for updates:** the app asks once at the start. If you say yes, it looks on GitHub at most once a day. You can change this in Settings → General and search there at any time.
+- **Update with one click:** “Update now” backs up your notes, replaces the installed version and opens NexusSpace again. Nothing is installed without your click. If something fails, the version you have stays.
+- **Works with** the Windows setup, the Linux AppImage and the Arch Linux package. The portable Windows version shows a link to the download page. The web version does not search.
+- **Signed:** only files with the developer's signature are installed.
+- This version has to be installed by hand once.
+
 ## 1.7.3 Alpha
 New: help if you forget your password.
 

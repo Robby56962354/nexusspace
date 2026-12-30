@@ -59,6 +59,7 @@ namespace NexusSpace
             Controls.Add(wv);
             SetFull(false);   // Start als Fenster mit Titelleiste; Vollbild per F11 oder Einstellung
             Load += async (s, e) => await InitAsync();
+            Updater.CleanUp();
         }
 
         private void SetRoot(string r)
@@ -185,7 +186,7 @@ namespace NexusSpace
         private static bool Local(string uri) =>
             uri != null && (uri.StartsWith("blob:" + Origin.TrimEnd('/')) || uri.StartsWith("data:") || uri == "about:blank");
 
-        private static string JsString(string s)
+        internal static string JsString(string s)
         {
             var sb = new StringBuilder("\"");
             foreach (char c in s)
@@ -215,7 +216,7 @@ namespace NexusSpace
                 c.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 c.Settings.IsPasswordAutosaveEnabled = false;
                 c.Settings.IsGeneralAutofillEnabled = false;
-                await c.AddScriptToExecuteOnDocumentCreatedAsync("window.NEXUS_WIN={data:" + JsString(root) + "};");
+                await c.AddScriptToExecuteOnDocumentCreatedAsync("window.NEXUS_WIN={data:" + JsString(root) + ",update:" + JsString(Updater.Kind) + "};");
 
                 c.WebMessageReceived += OnMessage;
                 // Nur für die eigene Seite: Kamera („Foto aufnehmen“) und Zwischenablage lesen („Einfügen“ im Menü).
@@ -284,7 +285,36 @@ namespace NexusSpace
                 case "movedir": MoveDir(); break;
                 case "purgebackups": PurgeBackups(); break;
                 case "legacycheck": LegacyCheck(); break;
+                case "update": _ = UpdateAsync(arg.Trim()); break;
             }
+        }
+
+        /// <summary>Updates: suchen, laden, auf Wunsch installieren. Vor "restart" hat die Seite schon gespeichert.</summary>
+        private async Task UpdateAsync(string what)
+        {
+            if (what == "news") { External(Updater.NewsUrl); return; }
+            if (what != "restart")
+            {
+                string answer = await Updater.Run(what);
+                if (answer != null && !IsDisposed) Post("update\n" + answer);
+                return;
+            }
+            try
+            {
+                if (File.Exists(DataFile))
+                {
+                    Directory.CreateDirectory(BackupDir);
+                    File.Copy(DataFile, Path.Combine(BackupDir, "nexusspace-" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm") + ".json"), true);
+                }
+                Updater.StartSetup();
+            }
+            catch (Exception ex)
+            {
+                Post("update\n{\"state\":\"failed\",\"msg\":" + JsString(ex.Message) + "}");
+                return;
+            }
+            closing = true;
+            Close();
         }
 
         private void OpenFolder()

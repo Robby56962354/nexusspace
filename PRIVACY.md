@@ -2,15 +2,16 @@
 
 **English** · [Deutsch](DATENSCHUTZ.md)
 
-As of version 1.7.3 Alpha
+As of version 1.7.4 Alpha
 
 ## What NexusSpace does **not** do
 
 - No accounts, no third-party sign-in, no ads, no telemetry, no crash reports.
 - No fonts, scripts or images from the internet. Everything is inside the app file.
-- The app itself does not connect to the internet. The optional AI through Ollama is **only allowed to your own computer** (`127.0.0.1` / `localhost`, port 11434). Other addresses are rejected.
+- The app does not connect to the internet on its own, except to look for updates if you allow it (see below). The optional AI through Ollama is **only allowed to your own computer** (`127.0.0.1` / `localhost`, port 11434). Other addresses are rejected.
 
 Cases where data does travel over the network:
+- **Looking for updates (Windows and Linux, only if you say yes):** the app asks once at the start. If you agree, it reads a small file from the release page on GitHub at most once a day, and when you click “Search now”. If you click “Update now”, it downloads the new version from there. GitHub sees your IP address and the program name “NexusSpace”, as with every download. No notes, no version and no identifier are sent. You can switch it off in Settings → General. The app only installs files that carry the developer's signature.
 - **Links** in notes (only `http`, `https`, `mailto`) open in your normal browser or mail program when you click them. From there, their rules apply.
 - The **web version** loads the app from the server you host it on (on the first visit and for updates through the service worker `sw.js`). No notes are transferred.
 - On Windows the window is drawn by Microsoft's **WebView2 Runtime**, a part of Windows. It may contact Microsoft on its own, for example for updates and security lists. NexusSpace sends no notes there. Microsoft's privacy rules apply.
