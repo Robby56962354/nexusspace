@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-zDjcHRuVBfNcb7FzyhrNLmj2AK7/Q32rxddp2E5kyjM=' 'sha256-3vYWyI0Zah/GrEL9YujyiupDJlPvTWpf2R6/BjSaKB4=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-zDjcHRuVBfNcb7FzyhrNLmj2AK7/Q32rxddp2E5kyjM=' 'sha256-1sxKmrFsFGOInQ0b2YJhda1APAOInuiLGQTnAWI+uCg=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -7900,7 +7900,9 @@ if(!SET.setup&&!NXLOCK) setTimeout(openWiz,NATIVE?500:0);
    Laden, Unterschrift und Austausch macht das Programm (Updater.cs, nexusspace.py), die Seite selbst darf nicht ins Internet. ===== */
 window.nxUpdate=(()=>{
   const KIND=NATIVE&&((window.NEXUS_WIN||window.NEXUS_LINUX||{}).update)||'', DAY=864e5, box=$('#upd'), info=$('#sUpdInfo');
-  let manual=false, step='', name='';
+  const TRY='nx-upd-try';      // Version, die gerade installiert wird: nach dem Neustart zeigt sie, ob es geklappt hat
+  let manual=false, step='', name='', tried=null;
+  if(KIND) try{ tried=localStorage.getItem(TRY); }catch(e){}
   const send=m=>NATIVE.postMessage('update\n'+m);
   const show=(t,p,...btns)=>{ $('#updT').textContent=t; $('#updP').textContent=p; $('#updB').replaceChildren(...btns.map(([l,f,ok])=>{ const b=D.createElement('button'); b.className='btn'+(ok?' ok':''); b.textContent=l; b.onclick=f; return b; })); box.hidden=false; };
   const hide=()=>{ box.hidden=true; };
@@ -7922,18 +7924,21 @@ window.nxUpdate=(()=>{
     step='save'; show('Wird gespeichert …','NexusSpace öffnet sich gleich wieder.');
     try{ const a=D.activeElement; if(a&&a!==D.body) a.blur(); if(!ded.hidden) syncDoc(); save(); clearTimeout(nT); natGood=false; await natSend(); }catch(e){ natGood=false; }
     if(!natGood){ step=''; return failed('deine Notizen konnten nicht gespeichert werden'); }
-    step='restart'; send('restart');
+    step='restart'; try{ localStorage.setItem(TRY,name); }catch(e){} send('restart');
   }
   function got(m){
     if(m.state==='restart'){ if(LIN) window.close(); show('Update installiert','NexusSpace öffnet sich neu. Dieses Fenster kannst du schließen.'); return; }
     if(m.state==='ready') return restart();
     step='';
     if(m.state==='new'){ name=m.name; say('Neu: '+name); if(manual) $('#set').hidden=true; offer(m.can); }
-    else if(m.state==='failed') failed(m.msg);
+    else if(m.state==='failed'){ try{ localStorage.removeItem(TRY); }catch(e){} failed(m.msg); }
     else if(m.state==='none') say('Du hast die neueste Version.');
     else if(m.state==='error'&&manual) say('Suche fehlgeschlagen: '+m.msg);
   }
-  function tick(){ if(!KIND||!free()||step||!box.hidden) return; if(SET.upd===undefined){ if(SET.setup) question(); } else if(SET.upd===1&&!(Math.abs(Date.now()-(SET.updT||0))<DAY)) look(false); }
+  function tick(){ if(!KIND||!free()||step||!box.hidden) return;
+    if(tried){ const t=tried; tried=null; try{ localStorage.removeItem(TRY); }catch(e){}
+      if(t===APP_VERSION) toast('Aktualisiert auf NexusSpace '+t); else failed('die Dateien konnten nicht ersetzt werden'); return; }
+    if(SET.upd===undefined){ if(SET.setup) question(); } else if(SET.upd===1&&!(Math.abs(Date.now()-(SET.updT||0))<DAY)) look(false); }
   $('#sUpdOn').onchange=e=>{ SET.upd=e.target.checked?1:0; saveSet(); hide(); };
   $('#sUpdNow').onclick=()=>look(true);
   paint(); setTimeout(tick,2500); setInterval(tick,20000);

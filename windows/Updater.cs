@@ -142,7 +142,7 @@ namespace NexusSpace
             {
                 // neueste Version ohne Beschreibung: nichts zu melden
                 if (!await Fetch(Releases + "/latest/download/update.txt", 20000, a)) return Json("none");
-                if (!await Fetch(Releases + "/latest/download/update.txt.sig", 4000, b)) return Json("none");
+                if (!await Fetch(Releases + "/latest/download/update.txt.sig", 4000, b)) return Json("error", "GitHub: 404 (update.txt.sig)");
                 data = a.ToArray();
                 sig = b.ToArray();
             }

@@ -389,6 +389,9 @@ class Updates(unittest.TestCase):
 
     def test_release_ohne_beschreibung(self):
         self.d.start()
+        sig = self.seite.dateien.pop('update.txt.sig')
+        self.assertEqual(self.d.update('check')['state'], 'error', 'Unterschrift fehlt')
+        self.seite.dateien['update.txt.sig'] = sig
         del self.seite.dateien['update.txt']
         self.assertEqual(self.d.update('check'), {'state': 'none'})
 

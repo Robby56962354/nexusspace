@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-otE/oisjJKmuQDAY1jlIzRwaxQQOFDralI5sqYlVlPE=' 'sha256-oDdJVRSR/Rqy2vF02ryznHf5Fx3NR1zV2Y6JYeartGI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-otE/oisjJKmuQDAY1jlIzRwaxQQOFDralI5sqYlVlPE=' 'sha256-bm/HqKxmty+kYr9+G4DjmPbJgmxE0jvgXU+q1MhfRDw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -7876,7 +7876,9 @@ if(!SET.setup&&!NXLOCK) setTimeout(openWiz,NATIVE?500:0);
    Laden, Unterschrift und Austausch macht das Programm (Updater.cs, nexusspace.py), die Seite selbst darf nicht ins Internet. ===== */
 window.nxUpdate=(()=>{
   const KIND=NATIVE&&((window.NEXUS_WIN||window.NEXUS_LINUX||{}).update)||'', DAY=864e5, box=$('#upd'), info=$('#sUpdInfo');
-  let manual=false, step='', name='';
+  const TRY='nx-upd-try';      // Version, die gerade installiert wird: nach dem Neustart zeigt sie, ob es geklappt hat
+  let manual=false, step='', name='', tried=null;
+  if(KIND) try{ tried=localStorage.getItem(TRY); }catch(e){}
   const send=m=>NATIVE.postMessage('update\n'+m);
   const show=(t,p,...btns)=>{ $('#updT').textContent=t; $('#updP').textContent=p; $('#updB').replaceChildren(...btns.map(([l,f,ok])=>{ const b=D.createElement('button'); b.className='btn'+(ok?' ok':''); b.textContent=l; b.onclick=f; return b; })); box.hidden=false; };
   const hide=()=>{ box.hidden=true; };
@@ -7898,18 +7900,21 @@ window.nxUpdate=(()=>{
     step='save'; show('Saving …','NexusSpace opens again in a moment.');
     try{ const a=D.activeElement; if(a&&a!==D.body) a.blur(); if(!ded.hidden) syncDoc(); save(); clearTimeout(nT); natGood=false; await natSend(); }catch(e){ natGood=false; }
     if(!natGood){ step=''; return failed('your notes could not be saved'); }
-    step='restart'; send('restart');
+    step='restart'; try{ localStorage.setItem(TRY,name); }catch(e){} send('restart');
   }
   function got(m){
     if(m.state==='restart'){ if(LIN) window.close(); show('Update installed','NexusSpace opens again. You can close this window.'); return; }
     if(m.state==='ready') return restart();
     step='';
     if(m.state==='new'){ name=m.name; say('New: '+name); if(manual) $('#set').hidden=true; offer(m.can); }
-    else if(m.state==='failed') failed(m.msg);
+    else if(m.state==='failed'){ try{ localStorage.removeItem(TRY); }catch(e){} failed(m.msg); }
     else if(m.state==='none') say('You have the latest version.');
     else if(m.state==='error'&&manual) say('Search failed: '+m.msg);
   }
-  function tick(){ if(!KIND||!free()||step||!box.hidden) return; if(SET.upd===undefined){ if(SET.setup) question(); } else if(SET.upd===1&&!(Math.abs(Date.now()-(SET.updT||0))<DAY)) look(false); }
+  function tick(){ if(!KIND||!free()||step||!box.hidden) return;
+    if(tried){ const t=tried; tried=null; try{ localStorage.removeItem(TRY); }catch(e){}
+      if(t===APP_VERSION) toast('Updated to NexusSpace '+t); else failed('the files could not be replaced'); return; }
+    if(SET.upd===undefined){ if(SET.setup) question(); } else if(SET.upd===1&&!(Math.abs(Date.now()-(SET.updT||0))<DAY)) look(false); }
   $('#sUpdOn').onchange=e=>{ SET.upd=e.target.checked?1:0; saveSet(); hide(); };
   $('#sUpdNow').onclick=()=>look(true);
   paint(); setTimeout(tick,2500); setInterval(tick,20000);

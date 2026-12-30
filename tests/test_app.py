@@ -1306,6 +1306,19 @@ class Updates(AppTest):
         self.neue_notiz('geht weiter')
         self.warte_auf(lambda: 'geht weiter' in str(self.d.doc()), 'weiter speichern')
 
+    def test_meldung_nach_dem_neustart(self):
+        self.auf()
+        self.karte('Look for updates?')
+        self.knopf('No')
+        self.p.evaluate("() => localStorage.setItem('nx-upd-try', '9.9.9 Alpha')")
+        self.neustart()
+        self.karte('Update not installed')
+        self.knopf('Close')
+        self.p.evaluate("() => localStorage.setItem('nx-upd-try', APP_VERSION)")
+        self.neustart()
+        self.p.wait_for_selector('#toast.show >> text=Updated to NexusSpace', timeout=8000)
+        self.assertIsNone(self.p.evaluate("localStorage.getItem('nx-upd-try')"))
+
     def test_ohne_gespeicherte_notizen_kein_update(self):
         self.auf()
         self.karte('Look for updates?')

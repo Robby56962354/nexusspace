@@ -417,7 +417,7 @@ def update_check():
         data = fetch(RELEASES + '/latest/download/update.txt', 20000)
         sig = fetch(RELEASES + '/latest/download/update.txt.sig', 4000)
     except urllib.error.HTTPError as e:
-        if e.code == 404:       # neueste Version ohne Beschreibung: nichts zu melden
+        if e.code == 404 and not e.url.endswith('.sig'):       # neueste Version ohne Beschreibung: nichts zu melden
             return {'state': 'none'}
         return {'state': 'error', 'msg': f'GitHub: {e.code}'}
     except (OSError, ValueError) as e:
