@@ -3,6 +3,7 @@
 #   ./install.sh               install the app
 #   ./install.sh --hyprland    also set up Hyprland (shortcuts, window rule, file portals)
 #   ./install.sh --ollama      also set up Ollama (local AI, test phase, Arch only) – asks for sudo
+#   ./install.sh --update      only replace the program files (used by the update in the app)
 #   ./install.sh --remove      remove the app (and the Hyprland setup) – your data in ~/NexusSpace stays
 set -euo pipefail
 umask 077   # files are readable by your user only
@@ -36,7 +37,9 @@ if has --remove; then
 fi
 
 # ---------- Requirements ----------
+HYPR=0
 need=()
+if ! has --update; then   # an update runs without a terminal and must not ask for anything
 command -v python3 >/dev/null || need+=(python)
 browser=""
 for b in chromium chromium-browser google-chrome-stable google-chrome brave brave-browser vivaldi-stable microsoft-edge-stable; do
@@ -45,7 +48,6 @@ done
 [[ -z "$browser" ]] && need+=(chromium)
 command -v xdg-open >/dev/null || need+=(xdg-utils)
 command -v notify-send >/dev/null || need+=(libnotify)
-HYPR=0
 if has --hyprland; then
   HYPR=1
   # File dialogs run through xdg-desktop-portal in Hyprland: -hyprland for screens/windows, -gtk for the file picker
@@ -65,6 +67,7 @@ if ((${#need[@]})); then
   fi
 fi
 say "Window runs in: ${browser:-your default browser}"
+fi
 
 # ---------- Copy the app ----------
 mkdir -p "$APP" "$BIN" "$DESK" "$ICON" "$HOME/NexusSpace"

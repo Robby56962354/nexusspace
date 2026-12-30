@@ -10,6 +10,9 @@ Unicode true
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NexusSpace"
 !define WV2 "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
+Var Upd     ; 1 = started by the app for an update (/S /UPDATE)
+Var Old     ; copy of the previous program files, only during an update
+
 Name "NexusSpace"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\NexusSpace\app"
@@ -56,6 +59,8 @@ LangString S_WV ${LANG_GERMAN} "NexusSpace braucht die kostenlose Microsoft Edge
 LangString S_KEEP ${LANG_ENGLISH} "NexusSpace was removed. Your notes were kept."
 LangString S_KEEP ${LANG_GERMAN} "NexusSpace wurde entfernt. Deine Notizen sind noch da."
 
+!include "${COPYLIST}"     ; macro COPYAPP, only the files listed by tools/build.py
+
 ; The app holds this mutex while it is running
 !macro WAITCLOSED
   ${Do}
@@ -69,7 +74,33 @@ LangString S_KEEP ${LANG_GERMAN} "NexusSpace wurde entfernt. Deine Notizen sind 
   ${Loop}
 !macroend
 
+; Update: the app closes itself right after starting this setup. Wait up to 30 seconds until its program file is free.
+!macro WAITUPDATE
+  StrCpy $1 0
+  ${Do}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\NexusSpace.exe" a
+    ${IfNot} ${Errors}
+      FileClose $0
+      ${ExitDo}
+    ${EndIf}
+    IntOp $1 $1 + 1
+    ${If} $1 > 120
+      Quit     ; still in use: nothing was changed
+    ${EndIf}
+    Sleep 250
+  ${Loop}
+!macroend
+
 Function .onInit
+  StrCpy $Upd 0
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Upd 1
+    SetSilent silent
+  ${EndIf}
   !insertmacro MUI_LANGDLL_DISPLAY
   ${IfNot} ${AtLeastWin10}
     MessageBox MB_OK|MB_ICONSTOP "$(S_OS)" /SD IDOK
@@ -83,15 +114,38 @@ FunctionEnd
 
 Section "$(S_APP)" SecApp
   SectionIn RO
-  !insertmacro WAITCLOSED
   SetShellVarContext current
-  SetOutPath "$INSTDIR"
-  File /r "${SRC}\*.*"
+  ${If} $Upd == 1
+    !insertmacro WAITUPDATE
+    StrCpy $Old "$LOCALAPPDATA\NexusSpace\update\old"
+    RMDir /r "$Old"
+    ClearErrors
+    !insertmacro COPYAPP "$INSTDIR" "$Old"
+    ${If} ${Errors}          ; no safe copy, no update
+      Exec '"$INSTDIR\NexusSpace.exe"'
+      Quit
+    ${EndIf}
+    SetOutPath "$INSTDIR"
+    ClearErrors
+    SetOverwrite try
+    File /r "${SRC}\*.*"
+    SetOverwrite on
+    ${If} ${Errors}          ; put the previous version back
+      !insertmacro COPYAPP "$Old" "$INSTDIR"
+      Exec '"$INSTDIR\NexusSpace.exe"'
+      Quit
+    ${EndIf}
+  ${Else}
+    !insertmacro WAITCLOSED
+    SetOutPath "$INSTDIR"
+    File /r "${SRC}\*.*"
+  ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\NexusSpace.lnk" "$INSTDIR\NexusSpace.exe" "" "$INSTDIR\nexusspace.ico"
   ; Language for the app: only when German was chosen and nothing is stored yet
   ${If} $LANGUAGE == ${LANG_GERMAN}
   ${AndIfNot} ${FileExists} "$APPDATA\NexusSpace\lang.txt"
+  ${AndIf} $Upd == 0
     CreateDirectory "$APPDATA\NexusSpace"
     FileOpen $0 "$APPDATA\NexusSpace\lang.txt" w
     FileWrite $0 "de"
@@ -114,7 +168,9 @@ SectionEnd
 
 Section "$(S_DESK)" SecDesk
   SetShellVarContext current
+  ${If} $Upd == 0            ; an update does not bring back a shortcut that was deleted
   CreateShortcut "$DESKTOP\NexusSpace.lnk" "$INSTDIR\NexusSpace.exe" "" "$INSTDIR\nexusspace.ico"
+  ${EndIf}
 SectionEnd
 
 Section "-WebView2"
@@ -129,6 +185,12 @@ Section "-WebView2"
   ${OrIf} $0 == "0.0.0.0"
     MessageBox MB_YESNO|MB_ICONINFORMATION "$(S_WV)" /SD IDNO IDNO +2
     ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/#download"
+  ${EndIf}
+SectionEnd
+
+Section "-Restart"
+  ${If} $Upd == 1
+    Exec '"$INSTDIR\NexusSpace.exe"'
   ${EndIf}
 SectionEnd
 

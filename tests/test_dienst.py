@@ -14,7 +14,7 @@ import threading
 import time
 import unittest
 
-from tests.umgebung import ROOT, Dienst, board
+from tests.umgebung import ROOT, Dienst, DienstMitUpdates, Veroeffentlichung, board, pruefschluessel
 
 
 class DienstTest(unittest.TestCase):
@@ -329,6 +329,121 @@ class Installation(DienstTest):
         self.einmal([self.programm])
         self.assertEqual(os.stat(geheim).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(self.state).st_mode & 0o777, 0o700)
+
+
+class Updates(unittest.TestCase):
+    def setUp(self):
+        self.seite = Veroeffentlichung()
+        self.addCleanup(self.seite.stop)
+        self.d = DienstMitUpdates(self.seite)
+        self.addCleanup(self.d.weg)
+        self.alt = self.d.version()
+
+    def inhalt(self):
+        r = {}
+        for n in sorted(os.listdir(self.d.app)):
+            if os.path.isfile(os.path.join(self.d.app, n)):
+                with open(os.path.join(self.d.app, n), 'rb') as f:
+                    r[n] = f.read()
+        return r
+
+    def test_ohne_schluessel_keine_verbindung(self):
+        with open(self.d.programm, encoding='utf-8') as f:
+            s = f.read()
+        with open(self.d.programm, 'w', encoding='utf-8') as f:
+            f.write(s.replace(pruefschluessel()[1], ''))
+        self.d.start()
+        for was in ('check', 'load', 'restart', 'news'):
+            self.assertEqual(self.d.update(was), {'state': 'none'})
+        self.assertEqual(self.seite.abrufe, [])
+
+    def test_starten_fragt_nicht_bei_github(self):
+        self.d.start()
+        self.d.bridge('load')
+        self.assertEqual(self.seite.abrufe, [])
+
+    def test_neue_version_installieren(self):
+        roh = self.d.schreibe(board('bleibt da'))
+        self.d.start()
+        self.assertEqual(self.d.update('check'), {'state': 'new', 'name': '9.9.9 Alpha', 'can': True})
+        self.assertEqual(self.d.version(), self.alt)
+        self.assertEqual(self.d.update('load'), {'state': 'ready'})
+        self.assertEqual(self.d.version(), self.alt, 'laden ändert noch nichts')
+        self.assertEqual(self.d.update('restart'), {'state': 'restart'})
+        self.assertTrue(self.d.neu_gestartet(), 'die neue Version läuft')
+        self.assertEqual(self.d.version(), '9.9.9')
+        self.assertEqual(self.d.lies(), roh)
+        self.assertTrue(os.access(self.d.programm, os.X_OK))
+        kopien = os.listdir(self.d.backups)
+        self.assertEqual(len(kopien), 1)
+        with open(os.path.join(self.d.backups, kopien[0]), 'rb') as f:
+            self.assertEqual(f.read(), roh)
+        self.assertFalse(os.path.exists(os.path.join(self.d.tmp, 'share', 'nexusspace', 'update')))
+
+    def test_gleiche_oder_aeltere_version(self):
+        self.d.start()
+        for v in (self.alt, '1.0.99'):
+            self.seite.version = v
+            self.seite.unterschreibe()
+            self.assertEqual(self.d.update('check'), {'state': 'none'})
+
+    def test_release_ohne_beschreibung(self):
+        self.d.start()
+        del self.seite.dateien['update.txt']
+        self.assertEqual(self.d.update('check'), {'state': 'none'})
+
+    def test_falsche_unterschrift(self):
+        self.d.start()
+        fremd = os.path.join(self.d.tmp, 'fremd.pem')
+        subprocess.run(['openssl', 'genrsa', '-out', fremd, '3072'], check=True, capture_output=True)
+        self.seite.unterschreibe(fremd)
+        self.assertEqual(self.d.update('check')['state'], 'error')
+        self.seite.unterschreibe()
+        gut = dict(self.seite.dateien)
+        for name, raw in (('update.txt', gut['update.txt'].replace(b'9.9.9', b'9.9.8')), ('update.txt.sig', b''), ('update.txt.sig', b'AAAA'), ('update.txt.sig', b'\xff')):
+            with self.subTest(name=name, raw=raw[:20]):
+                self.seite.dateien = {**gut, name: raw}
+                self.assertEqual(self.d.update('check')['state'], 'error')
+        self.assertEqual(self.d.update('load')['state'], 'failed')
+        self.assertIsNone(self.d.update('restart'))
+
+    def test_beschaedigtes_paket(self):
+        self.d.start()
+        self.d.update('check')
+        gut, vorher = self.seite.dateien['NexusSpace-Arch-Linux.zip'], self.inhalt()
+        for raw in (gut[:-1], gut + b'x', gut[:-1] + bytes([gut[-1] ^ 1]), None):
+            self.seite.dateien['NexusSpace-Arch-Linux.zip'] = raw
+            self.assertEqual(self.d.update('load')['state'], 'failed')
+            self.assertIsNone(self.d.update('restart'))
+        self.assertEqual(self.inhalt(), vorher)
+
+    def test_fehler_beim_installieren(self):
+        self.seite.paket(b'echo kaputt > "$XDG_DATA_HOME/nexusspace/app/NexusSpace.html"; echo Platte voll >&2; exit 1\n')
+        self.seite.unterschreibe()
+        vorher = self.inhalt()
+        self.d.start()
+        self.d.update('check')
+        self.d.update('load')
+        self.assertEqual(self.d.update('restart'), {'state': 'failed', 'msg': 'Platte voll'})
+        self.assertEqual(self.inhalt(), vorher, 'die alte Version ist wieder vollständig da')
+        self.assertEqual(self.d.bridge('load'), 'load\n')
+
+    def test_nur_hinweis_wenn_nicht_installiert(self):
+        d = DienstMitUpdates(self.seite, installiert=False)
+        self.addCleanup(d.weg)
+        d.start()
+        self.assertEqual(d.update('check'), {'state': 'new', 'name': '9.9.9 Alpha', 'can': False})
+        self.assertEqual(d.update('load')['state'], 'failed')
+
+    def test_nicht_erreichbar(self):
+        self.d.start()
+        self.seite.stop()
+        self.seite.stop = lambda: None
+        self.assertEqual(self.d.update('check')['state'], 'error')
+
+    def test_gleicher_schluessel_in_beiden_programmen(self):
+        from tools import update
+        update.built_in_key()
 
 
 if __name__ == '__main__':

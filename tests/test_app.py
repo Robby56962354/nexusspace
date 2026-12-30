@@ -14,19 +14,20 @@ import unittest
 
 from playwright.sync_api import Error, sync_playwright
 
-from tests.umgebung import ROOT, Dienst, WebSeite, board, texte
+from tests.umgebung import board, Dienst, DienstMitUpdates, ROOT, texte, Veroeffentlichung, WebSeite
 
 with open(os.path.join(ROOT, 'app', 'NexusSpace.html'), encoding='utf-8') as _f:
     VERSION = re.search(r"const APP_VERSION='([^']+)'", _f.read()).group(1)
 
 # Einrichtung, Rundgang und Neuigkeiten sind schon erledigt
-FERTIG = """for (const [k, v] of [['nexus-settings', '{"setup":1,"tour":1,"fullscreen":false}'], ['nx-news', '1.7.0-4'], ['nx-ver', '%s']])
+FERTIG = """for (const [k, v] of [['nexus-settings', '{"setup":1,"tour":1,"upd":0,"fullscreen":false}'], ['nx-news', '1.7.0-4'], ['nx-ver', '%s']])
   if (localStorage.getItem(k) === null) localStorage.setItem(k, v);""" % VERSION
 NOTIZEN = 'S.pages.flatMap(p => p.items.map(i => i.text))'
 
 
 class AppTest(unittest.TestCase):
     dienst = True       # False: Web-Version ohne Notizdatei
+    vorab = FERTIG
 
     @classmethod
     def setUpClass(cls):
@@ -52,7 +53,7 @@ class AppTest(unittest.TestCase):
             self.ctx = self.pw.chromium.launch_persistent_context(
                 os.path.join(self.d.tmp, 'profil'), headless=True, viewport={'width': 1200, 'height': 800},
                 executable_path=os.environ.get('NEXUS_TEST_CHROMIUM') or None)
-            self.ctx.add_init_script(FERTIG)
+            self.ctx.add_init_script(self.vorab)
         self.p = self.ctx.new_page()
         self.p.on('dialog', self.antwort)
         self.fehler = []
@@ -201,7 +202,7 @@ class BeschaedigteDatei(AppTest):
         self.d.start()
         self.ctx = self.pw.chromium.launch_persistent_context(
             os.path.join(self.d.tmp, 'profil'), headless=True, executable_path=os.environ.get('NEXUS_TEST_CHROMIUM') or None)
-        self.ctx.add_init_script(FERTIG)
+        self.ctx.add_init_script(self.vorab)
 
         def bremse(route):                     # Antwort auf "load" zurückhalten
             if route.request.post_data == 'load':
@@ -1231,6 +1232,118 @@ class PasswortVergessenWeb(AppTest):
         self.p.wait_for_timeout(600)
         self.assertFalse(self.p.is_visible('#nxLock'), 'fremde Datei fragt nicht nach neuem Passwort')
         self.assertEqual(self.p.evaluate("JSON.parse(localStorage.getItem('nexusspace-v1')).salt"), salz)
+
+
+class Updates(AppTest):
+    """Frage beim ersten Start, Suche höchstens einmal am Tag, Installation nur nach dem Klick."""
+    vorab = FERTIG.replace('"upd":0,', '')
+
+    def setUp(self):
+        super().setUp()
+        self.seite = Veroeffentlichung()
+        self.addCleanup(self.seite.stop)
+        self.d = DienstMitUpdates(self.seite)
+        self.addCleanup(self.d.weg)
+
+    def knopf(self, text):
+        self.p.click(f'#upd button:text-is("{text}")')
+
+    def karte(self, text, sek=8):
+        self.p.wait_for_selector(f'#upd:not([hidden]) >> text={text}', timeout=sek * 1000)
+
+    def suchen(self):
+        return self.seite.abrufe.count('/releases/latest/download/update.txt')
+
+    def test_frage_nein(self):
+        self.auf()
+        self.karte('Look for updates?')
+        self.assertEqual(self.seite.abrufe, [], 'vor der Antwort keine Verbindung')
+        self.knopf('No')
+        self.neustart()
+        self.p.wait_for_timeout(3500)
+        self.assertTrue(self.p.evaluate("$('#upd').hidden"))
+        self.assertEqual(self.seite.abrufe, [])
+
+    def test_ja_einmal_am_tag_und_spaeter(self):
+        self.auf()
+        self.karte('Look for updates?')
+        self.knopf('Yes, search')
+        self.karte('NexusSpace 9.9.9 Alpha is available')
+        self.assertEqual(self.suchen(), 1)
+        self.knopf('Later')
+        self.neustart()
+        self.p.wait_for_timeout(3500)
+        self.assertEqual(self.suchen(), 1, 'am selben Tag nicht noch einmal')
+        self.p.evaluate('() => { SET.updT -= 864e5 + 1000; nxUpdate.tick(); }')
+        self.karte('NexusSpace 9.9.9 Alpha is available')
+        self.assertEqual(self.suchen(), 2)
+        self.assertFalse(any('Arch' in a for a in self.seite.abrufe), 'ohne Klick wird nichts geladen')
+
+    def test_installieren_mit_letzter_aenderung(self):
+        self.auf()
+        self.karte('Look for updates?')
+        self.knopf('Yes, search')
+        self.karte('is available')
+        self.neue_notiz('kurz vor dem Update')
+        self.knopf('Update now')
+        self.assertTrue(self.d.neu_gestartet(20))
+        self.assertEqual(self.d.version(), '9.9.9')
+        self.assertIn('kurz vor dem Update', str(self.d.doc()))
+        self.assertEqual(self.fehler, [])
+
+    def test_fehler_laesst_alles_wie_es_war(self):
+        self.seite.dateien['NexusSpace-Arch-Linux.zip'] += b'x'
+        alt = self.d.version()
+        self.auf()
+        self.karte('Look for updates?')
+        self.knopf('Yes, search')
+        self.karte('is available')
+        self.knopf('Update now')
+        self.karte('Update not installed')
+        self.assertEqual(self.d.version(), alt)
+        self.neue_notiz('geht weiter')
+        self.warte_auf(lambda: 'geht weiter' in str(self.d.doc()), 'weiter speichern')
+
+    def test_ohne_gespeicherte_notizen_kein_update(self):
+        self.auf()
+        self.karte('Look for updates?')
+        self.knopf('Yes, search')
+        self.karte('is available')
+        os.chmod(self.d.daten, 0o500)
+        self.addCleanup(os.chmod, self.d.daten, 0o700)
+        if os.access(self.d.daten, os.W_OK):     # als root gelten die Rechte nicht
+            self.p.evaluate("() => { natOk = false; natWhy = () => {}; }")
+        self.neue_notiz('nicht gespeichert')
+        self.knopf('Update now')
+        self.karte('your notes could not be saved')
+        self.assertNotEqual(self.d.version(), '9.9.9')
+
+    def test_schalter_in_den_einstellungen(self):
+        self.auf()
+        self.karte('Look for updates?')
+        self.knopf('No')
+        self.p.evaluate("() => { $('#set').hidden = false; renderSettings(); }")
+        self.p.click('#sUpdNow')
+        self.karte('is available')
+        self.p.evaluate("() => { $('#set').hidden = false; }")
+        self.p.check('#sUpdOn')
+        self.assertEqual(self.p.evaluate('SET.upd'), 1)
+        self.seite.version = '1.0.0'
+        self.seite.unterschreibe()
+        self.p.click('#sUpdNow')
+        self.p.wait_for_selector('#sUpdInfo >> text=You have the latest version.')
+
+
+class UpdatesWeb(AppTest):
+    dienst = False
+
+    def test_keine_suche_in_der_web_version(self):
+        from tests.umgebung import WebSeite
+        self.d = WebSeite()
+        self.addCleanup(self.d.weg)
+        self.auf()
+        self.p.wait_for_timeout(3000)
+        self.assertTrue(self.p.evaluate("$('#upd').hidden && $('#sUpd').hidden"))
 
 
 if __name__ == '__main__':

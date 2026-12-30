@@ -222,8 +222,14 @@ def installer(ver, entries):
     lines = [f'Delete "$INSTDIR\\{a}"' for a in arcs] + [f'RMDir "$INSTDIR\\{a}"' for a in sorted(dirs, key=lambda x: -x.count('\\'))]
     fl = os.path.join(ROOT, 'build', 'files.nsh')
     write(fl, '\n'.join(lines) + '\n')
+    # Kopie der Programmdateien vor einem Update, nur die bekannten Dateien
+    cl = os.path.join(ROOT, 'build', 'copy.nsh')
+    copy = ['!macro COPYAPP FROM TO', 'CreateDirectory "${TO}"'] + [f'CreateDirectory "${{TO}}\\{a}"' for a in sorted(dirs)]
+    for a in arcs:
+        copy += [f'IfFileExists "${{FROM}}\\{a}" 0 +2', f'CopyFiles /SILENT /FILESONLY "${{FROM}}\\{a}" "${{TO}}\\{a}"']
+    write(cl, '\n'.join(copy + ['!macroend']) + '\n')
     out = os.path.join(DIST, f'NexusSpace-{slug(ver)}-Windows-Setup.exe')
-    subprocess.run([nsis, '-V2', '-INPUTCHARSET', 'UTF8', f'-DVERSION={ver}', f'-DNUMVERSION={ver.split()[0]}', f'-DSRC={d}', f'-DOUT={out}', f'-DFILELIST={fl}',
+    subprocess.run([nsis, '-V2', '-INPUTCHARSET', 'UTF8', f'-DVERSION={ver}', f'-DNUMVERSION={ver.split()[0]}', f'-DSRC={d}', f'-DOUT={out}', f'-DFILELIST={fl}', f'-DCOPYLIST={cl}',
                     os.path.join(ROOT, 'windows', 'installer.nsi')], check=True)
     print(os.path.relpath(out, ROOT))
 
