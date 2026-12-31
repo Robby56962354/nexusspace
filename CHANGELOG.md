@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.5 Alpha
+Stickers, bug fixes and easier handling. Your notes stay as they are.
+
+- **Sticker stamp:** a new tool under the pen (key S). Notes, categories and folders get a folded corner; pull at it and the note peels off like a sticker. Drawings are pulled by their line. A sticker stays a sticker until you remove it. Stick it anywhere, also on top of other stickers; stacks move together. An imprint marks the old place and fades after you let go. A right click puts the sticker back or removes only the sticker look. The tool with motifs, which was called stickers before, is now called stamps.
+- **No browser menu any more:** a right click never opens the menu of the browser. Text fields have their own menu for cut, copy and paste, and a right click on the page name renames, adds or deletes a page.
+- **Categories grow along:** a category is always larger than its content, with the same space on every side. Neighbours make room. It cannot be pulled smaller than its content.
+- **Category into category:** what would be covered moves aside, so nothing lies on top of each other.
+- **Click and write:** a click into the middle of a note puts the cursor there. A click on its edge selects the note.
+- **Lighter dragging:** categories with many notes move smoothly.
+- **Photos as a symbol:** pasted photos no longer take up space. The note shows a paper clip on the right, hovering shows a preview and a click shows the large picture. Reading text from a photo is a button there.
+- **Notes stay where you drop them:** nothing jumps back. Two loose notes dropped on each other still become a category. In tile categories the order you set by hand is kept.
+- **Alignment:** left, centered or justified, in the text bar and in the right-click menu. New notes use your last choice.
+- **Eraser next to the pen:** it was hidden under “…”. It also catches thin lines and fast movements.
+- **Frame around folders:** the highlight follows the sheets instead of drawing a box around them.
+- **Zoom:** a click on the percentage sets the zoom to 100%.
+- **Encryption:** if a backup ran during a password change, a backup inside the app could stay with the old password, or unencrypted when encryption was turned on for the first time. Your notes were not affected.
+
 ## 1.7.4 Alpha
 New: NexusSpace can update itself.
 

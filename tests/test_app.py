@@ -1299,6 +1299,382 @@ class ZoomZuruecksetzen(AppTest):
                     self.assertEqual(self.p.evaluate("document.body.classList.contains('clean')"), versteckt, 'Tab blendet die Leisten um')
 
 
+class Bedienung(AppTest):
+    """1.7.5: Rechtsklick, Kategorien, Schreiben per Klick, Ziehen, Fotos, Ausrichtung. Web-Version, echte Maus."""
+    dienst = False
+    BILD = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+    def setUp(self):
+        super().setUp()
+        self.d.weg()
+        self.d = WebSeite()
+        self.addCleanup(self.d.weg)
+
+    def board(self, *items):
+        """Notizen (x, y, Text) und Kategorien (x, y, w, h, Name); Ansicht 100 %, Nullpunkt oben links."""
+        self.auf()
+        self.p.evaluate("""l => { S.view = {x: 0, y: 0, z: 1}; for (const a of l) S.items.push(a.length === 5
+            ? {id: a[4], type: 'frame', x: a[0], y: a[1], w: a[2], h: a[3], text: a[4], color: '#5b8cff'}
+            : {id: a[2], type: 'note', x: a[0], y: a[1], w: 200, h: 56, text: a[2], done: false, color: '#c8c8d4'});
+          commit(); applyView(); }""", list(items))
+        self.p.wait_for_timeout(300)
+
+    def el(self, i):
+        return self.p.evaluate("i => { const n = item(i); return {x: n.x, y: n.y, w: n.w, h: n.h, text: n.text, al: n.al}; }", i)
+
+    def ziehen(self, i, dx, dy, griff=None):
+        r = self.p.evaluate("i => { const r = itemEls.get(i).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }", i)
+        x, y = griff or (r[0] + r[2] / 2, r[1] + r[3] / 2)
+        self.p.mouse.move(x, y)
+        self.p.mouse.down()
+        for k in range(1, 9):
+            self.p.mouse.move(x + dx * k / 8, y + dy * k / 8)
+        self.p.wait_for_timeout(60)
+        self.p.mouse.up()
+        self.p.wait_for_timeout(250)
+
+    def umschliesst(self, f, n, rand=20):
+        a, b = self.el(f), self.el(n)
+        self.assertGreaterEqual(b['x'] - a['x'], rand, 'links')
+        self.assertGreaterEqual(b['y'] - a['y'], 50, 'oben, unter dem Namen')
+        self.assertGreaterEqual(a['x'] + a['w'] - b['x'] - b['w'], rand, 'rechts')
+        self.assertGreaterEqual(a['y'] + a['h'] - b['y'] - b['h'], rand, 'unten')
+
+    def test_kein_browser_menue(self):
+        self.board((300, 300, 'a'), (600, 200, 400, 300, 'K'))
+        self.p.evaluate("() => { window.offen = []; addEventListener('contextmenu', e => offen.push(e.defaultPrevented)); }")
+        for sel in ['#pgBtn', '#srchIn', '#set', '#tools', '#zoom', '#logo', '#menuBtn', '#vp', '.note', '.frame .fname', '#ded', '#nv', 'body']:
+            self.p.evaluate("s => document.querySelector(s).dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 300}))", sel)
+        offen = self.p.evaluate('() => offen')
+        self.assertGreaterEqual(len(offen), 11)
+        self.assertTrue(all(offen))
+        self.p.evaluate("() => { ctx.hidden = true; }")
+        self.p.click('#pgBtn', button='right')
+        self.p.click('#ctx [data-a=pgrename]')
+        self.p.keyboard.type('Reise')
+        self.p.keyboard.press('Enter')
+        self.assertEqual(self.p.inner_text('#pgBtn').strip(), 'Reise')
+        self.assertEqual(self.fehler, [])
+
+    def test_menue_im_textfeld(self):
+        self.board((300, 300, 'Apfel'))
+        self.p.mouse.click(400, 328)
+        self.p.mouse.click(400, 328, button='right')
+        self.p.click('#ctx [data-a=tall]')
+        self.assertTrue(self.p.evaluate("() => itemEls.get('Apfel').classList.contains('editing')"))
+        self.p.mouse.click(400, 328, button='right')
+        self.p.click('#ctx [data-a=tcut]')
+        self.p.keyboard.type('Birne')
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.el('Apfel')['text'], 'Birne')
+
+    def test_kategorie_waechst_beim_hineinlegen(self):
+        self.board((100, 100, 300, 200, 'K'), (450, 130, 'Nachbar'), (600, 500, 'a'))
+        self.ziehen('a', -330, -260)      # Mitte liegt in K, ragt rechts und unten hinaus
+        self.umschliesst('K', 'a')
+        self.assertEqual([self.el('a')['x'], self.el('a')['y']], [270, 240])
+        k, n = self.el('K'), self.el('Nachbar')
+        self.assertGreaterEqual(n['x'], k['x'] + k['w'], 'Nachbar weicht aus und wird nicht verschluckt')
+
+    def test_kategorie_waechst_nach_links_oben_und_beim_schreiben(self):
+        self.board((400, 250, 300, 200, 'K'), (700, 600, 'a'))
+        self.ziehen('a', -340, -340)
+        self.umschliesst('K', 'a')
+        self.p.evaluate("() => startEdit('a')")
+        self.p.keyboard.insert_text('viel Text ' * 120)
+        self.p.wait_for_timeout(300)
+        self.umschliesst('K', 'a')
+        self.p.keyboard.press('Escape')
+        self.p.wait_for_timeout(200)
+        self.umschliesst('K', 'a')
+
+    def test_kategorie_in_kategorie(self):
+        self.board((100, 80, 500, 400, 'A'), (150, 160, 300, 250, 'B'), (700, 600, 'a'))
+        self.ziehen('a', -340, -250)
+        self.umschliesst('B', 'a')
+        self.umschliesst('A', 'B')
+
+    def test_kategorie_hineinlegen_verdeckt_nichts(self):
+        n = [(140, 170, 'n0'), (140, 250, 'n1'), (370, 170, 'n2'), (370, 330, 'n3'), (140, 420, 'n4')]
+        self.board((100, 100, 520, 420, 'A'), *n, (800, 150, 280, 200, 'B'), (830, 230, 'b'))
+        fern = self.el('n4')
+        self.ziehen('B', -620, 30, griff=(860, 172))
+        self.umschliesst('B', 'b')
+        teile = ['n0', 'n1', 'n2', 'n3', 'n4', 'B']
+        for i, k in enumerate(teile):
+            self.umschliesst('A', k)
+            for m in teile[i + 1:]:
+                a, b = self.el(k), self.el(m)
+                self.assertFalse(a['x'] < b['x'] + b['w'] and b['x'] < a['x'] + a['w'] and a['y'] < b['y'] + b['h'] and b['y'] < a['y'] + a['h'], (k, m))
+        self.assertEqual(self.p.evaluate("() => nxTile.members(item('B')).map(n => n.id)"), ['b'], 'nichts rutscht in die hineingelegte Kategorie')
+        self.assertEqual([self.el('n4')['x'], self.el('n4')['y']], [fern['x'], fern['y']], 'was nicht im Weg ist, bleibt liegen')
+        self.assertAlmostEqual(self.el('B')['x'], 180, delta=2)
+        self.p.keyboard.press('Control+z')
+        self.assertEqual([self.el('n0')['x'], self.el('B')['x']], [140, 800])
+
+    def test_altes_board_bleibt_beim_oeffnen(self):
+        self.board((100, 100, 300, 200, 'K'), (280, 250, 'a'))
+        self.p.wait_for_timeout(500)
+        self.assertEqual([self.el('K')[k] for k in 'xywh'], [100, 100, 300, 200])
+
+    def test_ecke_nicht_kleiner_als_inhalt(self):
+        self.board((100, 100, 500, 400, 'K'), (150, 180, 'a'))
+        self.p.mouse.click(400, 400)
+        r = self.p.evaluate("() => { const r = itemEls.get('K').querySelector('.rsz.br').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        self.ziehen('K', -450, -350, r)
+        self.umschliesst('K', 'a')
+        self.assertLess(self.el('K')['w'], 400)
+
+    def test_klick_in_die_mitte_schreibt(self):
+        self.board((300, 300, 'Hallo'))
+        self.p.mouse.click(400, 328)
+        self.p.keyboard.press('End')
+        self.p.keyboard.type(' Welt')
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.el('Hallo')['text'], 'Hallo Welt')
+        self.p.mouse.dblclick(400, 328)     # Doppelklick wie bisher: Cursor am Ende, kein Wort ersetzt
+        self.p.keyboard.type('!')
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.el('Hallo')['text'], 'Hallo Welt!')
+        self.p.mouse.click(700, 600)
+        self.p.mouse.click(400, 302)        # Rand: nur auswählen, Entf löscht
+        self.p.keyboard.press('Delete')
+        self.assertEqual(self.p.evaluate('() => S.items.length'), 0)
+
+    def test_bleibt_liegen_wo_man_loslaesst(self):
+        self.board((300, 300, 'a'), (600, 300, 'b'), (300, 500, 'c'))
+        self.ziehen('b', -280, 36)          # ragt nur etwas über a
+        self.assertEqual([self.el('b')['x'], self.el('b')['y']], [320, 336])
+        self.assertEqual([self.el('a')['x'], self.el('a')['y']], [300, 300])
+        self.assertEqual(self.p.evaluate("() => S.items.filter(i => i.type === 'frame').length"), 0)
+        self.ziehen('c', 500, 150)
+        self.assertEqual([self.el('c')['x'], self.el('c')['y']], [800, 650])
+
+    def test_zwei_notizen_werden_eine_kategorie(self):
+        self.board((300, 300, 'a'), (600, 300, 'b'), (900, 300, 'c'))
+        self.ziehen('b', -290, 8)
+        f = self.p.evaluate("() => S.items.filter(i => i.type === 'frame').map(i => i.id)")
+        self.assertEqual(len(f), 1)
+        for n in 'ab':
+            self.umschliesst(f[0], n)
+        self.assertTrue(self.p.evaluate("() => document.activeElement.classList.contains('fname')"), 'der Name wird gleich abgefragt')
+        self.p.keyboard.press('Escape')
+        self.ziehen('c', -540, 60)          # in die Kategorie: bleibt liegen, keine zweite
+        self.assertEqual(self.p.evaluate("() => S.items.filter(i => i.type === 'frame').length"), 1)
+        self.umschliesst(f[0], 'c')
+
+    def test_kacheln_behalten_die_reihenfolge_von_hand(self):
+        self.board((100, 100, 700, 400, 'K'), (130, 170, 'a'), (130, 240, 'b'), (130, 310, 'c'))
+        self.p.evaluate("() => { item('a').imp = 3; nxTile.flip(item('K')); commit(); }")
+        self.p.wait_for_timeout(400)
+        y = {k: self.el(k)['y'] for k in 'abc'}
+        self.assertLess(y['a'], y['c'])
+        self.ziehen('a', 0, y['c'] - y['a'])
+        self.assertEqual(self.el('a')['y'], y['c'])
+        self.assertEqual(self.el('c')['y'], y['a'])
+
+    def test_kategorie_mit_vielen_blasen_ziehen(self):
+        self.board((60, 90, 1000, 640, 'K'), *[(90 + i % 4 * 230, 160 + i // 4 * 70, 'n%d' % i) for i in range(30)])
+        vorher = [self.el('n%d' % i) for i in range(30)]
+        self.ziehen('K', 80, 40, (110, 112))
+        nachher = [self.el('n%d' % i) for i in range(30)]
+        self.assertTrue(all((b['x'] - a['x'], b['y'] - a['y']) == (80, 40) for a, b in zip(vorher, nachher)))
+        self.assertEqual(self.p.evaluate("() => [...document.querySelectorAll('.nxmv')].length"), 0)
+        self.assertTrue(self.p.evaluate("() => S.items.every(i => { const e = itemEls.get(i.id); return !e.style.translate && parseFloat(e.style.left) === i.x && parseFloat(e.style.top) === i.y; })"))
+        self.p.keyboard.press('Control+z')
+        self.assertEqual([self.el('n%d' % i) for i in range(30)], vorher)
+
+    def test_radierer_neben_dem_stift(self):
+        self.board((900, 600, 'a'))
+        self.assertTrue(self.p.is_visible('#tools [data-tool=eraser]'))
+        self.p.evaluate("() => { S.strokes.push({id: 's1', color: '#ffffff', width: 2, pts: [[300, 300], [500, 300]]}, {id: 's2', color: '#ffffff', width: 2, pts: [[300, 500], [500, 500]]}); commit(); }")
+        self.p.click('#tools [data-tool=eraser]')
+        self.p.mouse.move(400, 200)
+        self.p.mouse.down()
+        self.p.mouse.move(400, 420)         # schnelle Bewegung quer über einen dünnen Strich
+        self.p.mouse.up()
+        self.assertEqual(self.p.evaluate('() => S.strokes.map(s => s.id)'), ['s2'])
+        self.p.keyboard.press('Control+z')
+        self.assertEqual(self.p.evaluate('() => S.strokes.length'), 2)
+
+    def ecke(self, i):
+        """Mitte der geknickten Ecke unten rechts, auch bei geneigten Stickern."""
+        return self.p.evaluate("i => { const n = item(i), a = (n.sk ? n.sk.r : 0) * Math.PI / 180, x = n.w / 2 - 9, y = n.h / 2 - 9, v = S.view; return [(n.x + n.w / 2 + x * Math.cos(a) - y * Math.sin(a)) * v.z + v.x, (n.y + n.h / 2 + x * Math.sin(a) + y * Math.cos(a)) * v.z + v.y]; }", i)
+
+    def ruhe(self):
+        self.p.wait_for_function("() => !document.querySelector('.sklive')", timeout=6000)
+
+    def sk(self, i):
+        return self.p.evaluate("i => { const n = item(i) || stroke(i); return n.sk || null; }", i)
+
+    def test_sticker_abziehen_und_zurueck(self):
+        self.board((300, 200, 400, 300, 'K'), (330, 270, 'a'), (330, 350, 'b'), (900, 200, 'c'))
+        self.p.click('#tools [data-tool=sticker]')
+        self.ziehen('a', 500, 250)          # in der Mitte gefasst: nichts löst sich
+        self.assertIsNone(self.sk('a'))
+        self.assertEqual(self.el('a')['x'], 330)
+        self.assertEqual(self.p.locator('.skear').count(), 4, 'jedes Teil hat eine Ecke')
+        self.ziehen('a', 500, 250, griff=self.ecke('a'))
+        a = self.el('a')
+        self.assertTrue(self.sk('a'))
+        self.assertAlmostEqual(a['x'], 830, delta=8)
+        self.assertEqual(self.p.locator('.skpr').count(), 1, 'Abdruck am alten Platz')
+        self.ruhe()
+        self.assertEqual(self.p.locator('.skfl:not(.skear)').count(), 0, 'nichts bleibt vom Abziehen liegen')
+        self.p.wait_for_function("() => !document.querySelector('.skpr')", timeout=6000)    # verblasst nach dem Aufkleben
+        self.ziehen('b', 520, 200, griff=self.ecke('b'))          # auf a kleben
+        self.assertGreater(self.sk('b')['z'], self.sk('a')['z'])
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.p.locator('.skear').count(), 0)
+        self.ruhe()
+        self.assertEqual(self.p.evaluate("() => itemEls.get('a').style.clipPath"), '')
+        self.ziehen('K', 60, 40, griff=(420, 222))      # der alte Platz wandert mit der Kategorie
+        self.p.reload()
+        self.p.wait_for_timeout(700)
+        self.assertTrue(self.sk('a') and self.sk('b'), 'Sticker überstehen das Neuladen')
+        self.p.evaluate("() => { S.view = {x: 0, y: 0, z: 1}; applyView(); }")
+        self.p.wait_for_timeout(200)
+        r = self.p.evaluate("() => { const r = itemEls.get('b').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        self.p.mouse.click(*r, button='right')
+        self.p.click('#ctx [data-a=skback]')
+        self.p.wait_for_timeout(400)
+        b = self.el('b')
+        self.assertIsNone(self.sk('b'))
+        self.p.keyboard.press('Escape')
+        self.assertAlmostEqual(b['x'], 390, delta=3)
+        self.assertAlmostEqual(b['y'], 390, delta=3)
+        self.p.evaluate("() => nxSticker.act('skback', ['a'])")
+        self.p.wait_for_timeout(400)
+        self.assertIsNone(self.sk('a'))
+        self.assertAlmostEqual(self.el('a')['x'], 390, delta=3)
+
+    def test_sticker_knickt_bei_jedem_ziehen(self):
+        self.board((300, 200, 400, 300, 'K'), (330, 270, 'a'), (900, 250, 'c'))
+        for modus, i in (('sticker', 'c'), ('select', 'c'), ('sticker', 'K')):
+            self.p.evaluate("m => { setTool(m); window.kl = 0; window.ab = 0; }", modus)
+            self.p.evaluate("() => { new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList?.contains('skfl') && !n.classList.contains('skear')) kl++; if (n.classList?.contains('skpr')) ab++; }))).observe(document.querySelector('#world'), {childList: true, subtree: true}); }")
+            r = self.p.evaluate("i => { const r = itemEls.get(i).getBoundingClientRect(); return [r.x + r.width * .4, r.y + 14]; }", i)
+            self.ziehen(i, -120, 150, griff=self.ecke(i) if modus == 'sticker' else r)
+            self.ruhe()
+            self.assertTrue(self.sk(i), 'bleibt ein Sticker')
+            self.p.evaluate("() => setTool('select')")
+            self.assertTrue(self.p.evaluate('() => kl > 0 && ab > 0'), (modus, i))
+            self.assertEqual(self.p.evaluate("() => [...itemEls.values()].filter(e => e.style.clipPath || e.style.transform || e.classList.contains('sklive')).length + document.querySelectorAll('.skfl').length"), 0)
+
+    def test_sticker_stapel_und_kategorie(self):
+        self.board((200, 150, 300, 220, 'K'), (230, 220, 'a'), (700, 150, 300, 220, 'Z'), (730, 220, 'z'), (560, 550, 'c'))
+        self.p.evaluate("() => { S.strokes.push({id: 's1', color: '#ffffff', width: 6, pts: [[900, 600], [1000, 600]]}); commit(); }")
+        self.p.keyboard.press('s')
+        self.ziehen('K', 480, 60, griff=self.ecke('K'))      # ganze Kategorie über eine andere
+        self.assertIn('a', self.sk('K')['m'])
+        self.assertNotIn('z', self.sk('K')['m'])
+        self.assertAlmostEqual(self.el('a')['x'], 710, delta=8)
+        self.ziehen('c', 180, -240, griff=self.ecke('c'))                      # Notiz auf die Kategorie kleben
+        self.p.mouse.move(920, 600)
+        self.p.mouse.down()
+        self.p.mouse.move(920, 500, steps=6)
+        self.p.mouse.up()
+        self.assertTrue(self.sk('s1'))
+        self.p.keyboard.press('Escape')
+        vor = {i: self.el(i) for i in 'Kacz'}
+        self.ziehen('K', -300, 90, griff=(vor['K']['x'] + 60, vor['K']['y'] + 20))
+        for i in 'Kac':
+            self.assertAlmostEqual(self.el(i)['x'], vor[i]['x'] - 300, delta=2, msg=i)
+        self.assertEqual(self.el('z')['x'], vor['z']['x'], 'was nur darunter liegt, bleibt liegen')
+        self.p.evaluate("() => { sel.clear(); sel.add('K'); applySel(); nxSticker.act('skoff', ['K', 'c', 's1']); }")
+        self.assertFalse(self.p.evaluate("() => [...S.items, ...S.strokes].some(o => o.sk)"))
+        self.assertEqual(self.p.locator('.skg').count(), 0)
+
+    def test_sticker_kopieren_und_bild(self):
+        self.board((300, 200, 'a'), (300, 400, 'b'))
+        self.p.keyboard.press('s')
+        self.ziehen('a', 300, 100, griff=self.ecke('a'))
+        self.p.keyboard.press('Escape')
+        self.p.evaluate("() => { sel.clear(); sel.add('a'); applySel(); }")
+        self.p.keyboard.press('Control+c')
+        self.p.keyboard.press('Control+v')
+        self.p.wait_for_timeout(200)
+        z = self.p.evaluate("() => S.items.filter(n => n.sk).map(n => n.sk.z)")
+        self.assertEqual(len(z), 2)
+        self.assertEqual(len(set(z)), 2, 'die Kopie liegt oben')
+        self.assertTrue(self.p.evaluate("() => pageCanvas(S, 2000).width > 50"))
+
+    MITTE = """b => { const v = b.querySelector('svg'), B = b.getBoundingClientRect(), r = [...v.querySelectorAll('path,circle,rect,use')].map(e => e.getBoundingClientRect());
+        const x = (Math.min(...r.map(q => q.left)) + Math.max(...r.map(q => q.right))) / 2, y = (Math.min(...r.map(q => q.top)) + Math.max(...r.map(q => q.bottom))) / 2;
+        return [b.dataset.tool || b.id || b.className, x - B.x - B.width / 2, y - B.y - B.height / 2]; }"""
+
+    def test_symbole_sitzen_mittig(self):
+        self.board((300, 300, 'a'))
+        for n, x, y in self.p.evaluate("() => [...document.querySelectorAll('#tools > .ib, #zoom .ib')].filter(b => b.offsetWidth && b.querySelector('svg')).map(" + self.MITTE + ")"):
+            self.assertLess(max(abs(x), abs(y)), .45, n)
+        self.p.click('#moreBtn')
+        for n, x, y in self.p.evaluate("() => [...document.querySelectorAll('#more > .ib')].map(" + self.MITTE + ")"):
+            self.assertLess(abs(y), .9, n)
+        self.p.keyboard.press('Escape')
+        self.p.mouse.click(400, 302)
+        self.foto()
+        n, x, y = self.p.evaluate("() => [document.querySelector('.note .att')].map(" + self.MITTE + ")[0]")
+        self.assertLess(max(abs(x), abs(y)), .45, 'Büroklammer')
+
+    def foto(self):
+        self.p.evaluate("""b => { const f = new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'image.png', {type: 'image/png'}), d = new DataTransfer(); d.items.add(f);
+          (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); }""", self.BILD)
+        self.p.wait_for_timeout(500)
+
+    def test_foto_als_symbol(self):
+        self.board((300, 300, 'Reise'))
+        h = self.el('Reise')['h']
+        self.p.mouse.click(400, 302)
+        self.foto()
+        self.assertEqual(self.p.evaluate("() => S.items.length + '/' + item('Reise').att.length"), '1/1')
+        self.assertEqual(self.p.locator('.note img').count(), 0, 'kein Bild auf dem Board')
+        self.assertEqual(self.el('Reise')['h'], h, 'die Notiz wird nicht höher')
+        r = self.p.locator('.note .att').bounding_box()
+        n = self.p.locator('.note').bounding_box()
+        self.assertGreater(r['x'], n['x'] + n['width'] / 2)
+        self.p.hover('.note .att')
+        self.p.wait_for_selector('#attPeek img')
+        self.p.click('.note .att')
+        self.p.wait_for_function("() => { const i = document.querySelector('#nxView img'); return i && i.naturalWidth === 1; }")
+        self.p.keyboard.press('Escape')
+        self.assertFalse(self.p.is_visible('#nxView'))
+        self.p.click('.note .att')
+        self.p.click('#nxView [data-v=del]')
+        self.assertIsNone(self.p.evaluate("() => item('Reise').att || null"))
+        self.p.mouse.click(700, 600)
+        self.foto()                         # nichts ausgewählt: neue Notiz mit Foto
+        self.assertEqual(self.p.evaluate("() => S.items.filter(i => i.att && i.att.length === 1).length"), 1)
+        self.assertEqual(self.fehler, [])
+
+    def test_foto_beim_schreiben(self):
+        self.board((300, 300, 'Reise'))
+        self.p.mouse.click(400, 328)
+        self.foto()
+        self.p.keyboard.press('End')
+        self.p.keyboard.type(' 2')
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.p.evaluate("() => item('Reise').text + item('Reise').att.length"), 'Reise 21')
+
+    def test_ausrichtung(self):
+        self.board((300, 300, 'a'))
+        self.p.mouse.click(400, 328)
+        self.p.click('#fmt [data-al=j]')
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.p.evaluate("() => getComputedStyle(itemEls.get('a')._t).textAlign"), 'justify')
+        self.p.mouse.dblclick(700, 600)     # neue Notiz übernimmt die Wahl
+        self.p.keyboard.type('neu')
+        self.p.keyboard.press('Escape')
+        self.assertEqual(self.p.evaluate("() => S.items.find(i => i.text === 'neu').al"), 'j')
+        self.p.mouse.click(400, 302, button='right')
+        self.p.click('#ctx [data-a=al][data-v=c]')
+        self.assertEqual(self.el('a')['al'], 'c')
+        self.p.wait_for_timeout(500)
+        self.p.reload()
+        self.p.wait_for_timeout(900)
+        self.assertEqual(self.el('a')['al'], 'c')
+        self.assertEqual(self.p.evaluate("() => getComputedStyle(itemEls.get('a')._t).textAlign"), 'center')
+
+
 class Updates(AppTest):
     """Frage beim ersten Start, Suche höchstens einmal am Tag, Installation nur nach dem Klick."""
     vorab = FERTIG.replace('"upd":0,', '')
