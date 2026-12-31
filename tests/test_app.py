@@ -1509,7 +1509,9 @@ class Bedienung(AppTest):
 
     def test_sticker_abziehen_und_zurueck(self):
         self.board((300, 200, 400, 300, 'K'), (330, 270, 'a'), (330, 350, 'b'), (900, 200, 'c'))
-        self.p.click('#tools [data-tool=sticker]')
+        self.assertFalse(self.p.is_visible('#tools [data-tool=sticker]'))
+        self.p.click('#moreBtn')
+        self.p.click('#more [data-tool=sticker]')
         self.ziehen('a', 500, 250)          # in der Mitte gefasst: nichts löst sich
         self.assertIsNone(self.sk('a'))
         self.assertEqual(self.el('a')['x'], 330)

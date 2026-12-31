@@ -8114,17 +8114,15 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&tool==='link'&&from){ e.sto
 addEventListener('keydown',e=>{ const t=e.target; if(e.ctrlKey||e.metaKey||e.altKey||(t&&(t.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(t.tagName)))) return;
   if((e.key||'').toLowerCase()==='q'){e.preventDefault();setTool('link');} else if(e.key==='Escape'&&tool==='link') setTool('select'); });
 
-/* ===== Acht Werkzeuge, der Rest unter „Mehr“ ===== */
+/* ===== Sieben Werkzeuge, der Rest unter „Mehr“ ===== */
 const bar=$('#tools'), more=D.createElement('div'); more.id='more'; more.className='ui'; more.hidden=true; D.body.append(more);
 const mb=D.createElement('button'); mb.className='ib'; mb.id='moreBtn'; mb.title='⟦More tools¦Mehr Werkzeuge⟧'; mb.innerHTML=ic('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>');
-const MAIN=['select','note','link','frame','draw','sticker','eraser'], order=[...bar.children].filter(c=>c.id!=='logo'&&!c.classList.contains('dgrip'));
-const NAMES={hand:'⟦Move board¦Board verschieben⟧',bubble:'⟦Thought¦Gedanke⟧',head:'⟦Heading¦Überschrift⟧',stkBtn:'⟦Stamps¦Briefmarken⟧',pinBtn:'⟦Pins with thread¦Pins mit Faden⟧',write:'⟦Handwriting to text¦Handschrift zu Text⟧',eraser:'⟦Eraser¦Radierer⟧',camBtn:'⟦Photo to note¦Foto zu Notiz⟧',shelfBtn:'⟦Folders¦Ordner-Fach⟧'};
-const toy=D.createElement('button'); toy.className='ib'; toy.id='stkToy'; toy.dataset.name='⟦Sticker stamp¦Sticker-Stempel⟧'; toy.title='⟦Sticker stamp (S)¦Sticker-Stempel (S)⟧'; toy.innerHTML=bar.querySelector('[data-tool=sticker]').innerHTML; toy.onclick=()=>setTool('sticker');
+const MAIN=['select','note','link','frame','draw','eraser'], order=[...bar.children].filter(c=>c.id!=='logo'&&!c.classList.contains('dgrip'));
+const NAMES={hand:'⟦Move board¦Board verschieben⟧',bubble:'⟦Thought¦Gedanke⟧',head:'⟦Heading¦Überschrift⟧',stkBtn:'⟦Stamps¦Briefmarken⟧',pinBtn:'⟦Pins with thread¦Pins mit Faden⟧',sticker:'⟦Sticker stamp¦Sticker-Stempel⟧',write:'⟦Handwriting to text¦Handschrift zu Text⟧',eraser:'⟦Eraser¦Radierer⟧',camBtn:'⟦Photo to note¦Foto zu Notiz⟧',shelfBtn:'⟦Folders¦Ordner-Fach⟧'};
 const isMain=c=>MAIN.includes(c.dataset.tool)||c.id==='docBtn';
 function layTools(){
   const all=!!SET.alltools, grip=bar.querySelector(':scope>.dgrip'); more.hidden=true;
   order.forEach(c=>{ const sep=c.classList.contains('hsep'); if(all||isMain(c)) bar.insertBefore(c,grip); else if(sep) c.remove(); else {c.dataset.name=NAMES[c.dataset.tool||c.id]||c.title; more.append(c);} });
-  if(all) toy.remove(); else more.insertBefore(toy,more.querySelector('#pinBtn'));
   if(all) mb.remove(); else bar.insertBefore(mb,grip);
   paintMore(); window.nxDockLayout&&nxDockLayout();
 }
@@ -8254,7 +8252,7 @@ window.nxWiz=openWiz;
 /* ===== Einführung: Tour am Board, danach „Neu“ und „Was es noch gibt“; jederzeit im Menü „…“ ===== */
 const nv=$('#nv'), P2=k=>nv.querySelector(`[data-p=${k}]`), nvSvg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const NEW=[
-  [`<use href="#mi-skon"/>`,'⟦Sticker stamp¦Sticker-Stempel⟧','⟦Under the pen: peel anything off the board, stick it anywhere, also on top of each other. Right-click puts it back.¦Unter dem Stift: alles vom Board abziehen und überall aufkleben, auch übereinander. Rechtsklick bringt es zurück.⟧'],
+  [`<use href="#mi-skon"/>`,'⟦Sticker stamp¦Sticker-Stempel⟧','⟦Under “…”: peel anything off the board, stick it anywhere, also on top of each other. Right-click puts it back.¦Unter „…“: alles vom Board abziehen und überall aufkleben, auch übereinander. Rechtsklick bringt es zurück.⟧'],
   [`<use href="#mi-attadd"/>`,'⟦Photos as a symbol¦Fotos als Symbol⟧','⟦Paste a photo and the note only shows a paper clip on the right. Click it for the large picture.¦Foto einfügen: In der Notiz steht rechts nur eine Büroklammer. Ein Klick zeigt das Bild groß.⟧'],
   [`<use href="#mi-edit"/>`,'⟦Click and write¦Anklicken und schreiben⟧','⟦A click into the middle of a note edits it. Alignment: left, centered or justified.¦Ein Klick mitten in eine Notiz ändert sie. Ausrichtung: links, mittig oder Blocksatz.⟧'],
   [`<use href="#mi-newframe"/>`,'⟦Categories grow along¦Kategorien wachsen mit⟧','⟦A category is always larger than its content and moves smoothly.¦Eine Kategorie ist immer größer als ihr Inhalt und lässt sich leicht verschieben.⟧'],
@@ -8263,7 +8261,7 @@ const NEW=[
   ['<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>','⟦Drag corners to resize¦Größe an den Ecken⟧','⟦Pull any corner of a note. Right-click has size and position, too.¦An jeder Ecke einer Notiz ziehen. Größe und Position stehen auch im Rechtsklick.⟧'],
   ['<circle cx="5.500" cy="18.500" r="2.500"/><circle cx="18.500" cy="5.500" r="2.500"/><path d="M7.500 16.500l9-9"/>','⟦Connect everything¦Alles verbinden⟧','⟦Click one, then the other. Lines always start at the middle of a side.¦Erst das eine, dann das andere anklicken. Linien setzen immer in der Mitte einer Seite an.⟧'],
   ['<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>','⟦Look and background¦Look und Hintergrund⟧','⟦Six painted backgrounds with a brightness slider in the settings.¦Sechs gemalte Hintergründe, Helligkeit als Regler in den Einstellungen.⟧'],
-  ['<path d="M4 7h16M4 12h10M4 17h7"/>','⟦Tidy bars¦Aufgeräumte Leisten⟧','⟦Eight tools, everything else under “…”. Move bars by their six dots or by the logo.¦Acht Werkzeuge, der Rest unter „…“. Leisten an den sechs Punkten oder am Logo verschieben.⟧'],
+  ['<path d="M4 7h16M4 12h10M4 17h7"/>','⟦Tidy bars¦Aufgeräumte Leisten⟧','⟦Seven tools, everything else under “…”. Move bars by their six dots or by the logo.¦Sieben Werkzeuge, der Rest unter „…“. Leisten an den sechs Punkten oder am Logo verschieben.⟧'],
   ['<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>','⟦Smoother¦Flüssiger⟧','⟦Large boards move without stutter, an idle app needs almost no power.¦Große Boards laufen ruhig, im Leerlauf braucht die App fast keine Leistung.⟧']];
 const sy=k=>`<use href="#mi-${k}"/>`, q1=x=>()=>$(x)?.click(), MORE=[
   [sy('dopen'),'⟦Folders (A4)¦Mappen (A4)⟧','⟦Longer texts as pages, with print and PDF¦Lange Texte als Seiten, mit Druck und PDF⟧',q1('#docBtn')],

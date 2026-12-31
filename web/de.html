@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-QLjsg/W2DaiZlM6KppK8UVF1qa88ZVwB5i7lCgIBKvs=' 'sha256-vLrKrt4WXZar2xfwwXXpWN/LPvHALkzG8MMn/CgUA0Q=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-QLjsg/W2DaiZlM6KppK8UVF1qa88ZVwB5i7lCgIBKvs=' 'sha256-483/wKbLbPrafFqdrZFEAzJpdwtEGJICAAHjZzc3tBY=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -8138,17 +8138,15 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&tool==='link'&&from){ e.sto
 addEventListener('keydown',e=>{ const t=e.target; if(e.ctrlKey||e.metaKey||e.altKey||(t&&(t.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(t.tagName)))) return;
   if((e.key||'').toLowerCase()==='q'){e.preventDefault();setTool('link');} else if(e.key==='Escape'&&tool==='link') setTool('select'); });
 
-/* ===== Acht Werkzeuge, der Rest unter „Mehr“ ===== */
+/* ===== Sieben Werkzeuge, der Rest unter „Mehr“ ===== */
 const bar=$('#tools'), more=D.createElement('div'); more.id='more'; more.className='ui'; more.hidden=true; D.body.append(more);
 const mb=D.createElement('button'); mb.className='ib'; mb.id='moreBtn'; mb.title='Mehr Werkzeuge'; mb.innerHTML=ic('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>');
-const MAIN=['select','note','link','frame','draw','sticker','eraser'], order=[...bar.children].filter(c=>c.id!=='logo'&&!c.classList.contains('dgrip'));
-const NAMES={hand:'Board verschieben',bubble:'Gedanke',head:'Überschrift',stkBtn:'Briefmarken',pinBtn:'Pins mit Faden',write:'Handschrift zu Text',eraser:'Radierer',camBtn:'Foto zu Notiz',shelfBtn:'Ordner-Fach'};
-const toy=D.createElement('button'); toy.className='ib'; toy.id='stkToy'; toy.dataset.name='Sticker-Stempel'; toy.title='Sticker-Stempel (S)'; toy.innerHTML=bar.querySelector('[data-tool=sticker]').innerHTML; toy.onclick=()=>setTool('sticker');
+const MAIN=['select','note','link','frame','draw','eraser'], order=[...bar.children].filter(c=>c.id!=='logo'&&!c.classList.contains('dgrip'));
+const NAMES={hand:'Board verschieben',bubble:'Gedanke',head:'Überschrift',stkBtn:'Briefmarken',pinBtn:'Pins mit Faden',sticker:'Sticker-Stempel',write:'Handschrift zu Text',eraser:'Radierer',camBtn:'Foto zu Notiz',shelfBtn:'Ordner-Fach'};
 const isMain=c=>MAIN.includes(c.dataset.tool)||c.id==='docBtn';
 function layTools(){
   const all=!!SET.alltools, grip=bar.querySelector(':scope>.dgrip'); more.hidden=true;
   order.forEach(c=>{ const sep=c.classList.contains('hsep'); if(all||isMain(c)) bar.insertBefore(c,grip); else if(sep) c.remove(); else {c.dataset.name=NAMES[c.dataset.tool||c.id]||c.title; more.append(c);} });
-  if(all) toy.remove(); else more.insertBefore(toy,more.querySelector('#pinBtn'));
   if(all) mb.remove(); else bar.insertBefore(mb,grip);
   paintMore(); window.nxDockLayout&&nxDockLayout();
 }
@@ -8278,7 +8276,7 @@ window.nxWiz=openWiz;
 /* ===== Einführung: Tour am Board, danach „Neu“ und „Was es noch gibt“; jederzeit im Menü „…“ ===== */
 const nv=$('#nv'), P2=k=>nv.querySelector(`[data-p=${k}]`), nvSvg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const NEW=[
-  [`<use href="#mi-skon"/>`,'Sticker-Stempel','Unter dem Stift: alles vom Board abziehen und überall aufkleben, auch übereinander. Rechtsklick bringt es zurück.'],
+  [`<use href="#mi-skon"/>`,'Sticker-Stempel','Unter „…“: alles vom Board abziehen und überall aufkleben, auch übereinander. Rechtsklick bringt es zurück.'],
   [`<use href="#mi-attadd"/>`,'Fotos als Symbol','Foto einfügen: In der Notiz steht rechts nur eine Büroklammer. Ein Klick zeigt das Bild groß.'],
   [`<use href="#mi-edit"/>`,'Anklicken und schreiben','Ein Klick mitten in eine Notiz ändert sie. Ausrichtung: links, mittig oder Blocksatz.'],
   [`<use href="#mi-newframe"/>`,'Kategorien wachsen mit','Eine Kategorie ist immer größer als ihr Inhalt und lässt sich leicht verschieben.'],
@@ -8287,7 +8285,7 @@ const NEW=[
   ['<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>','Größe an den Ecken','An jeder Ecke einer Notiz ziehen. Größe und Position stehen auch im Rechtsklick.'],
   ['<circle cx="5.500" cy="18.500" r="2.500"/><circle cx="18.500" cy="5.500" r="2.500"/><path d="M7.500 16.500l9-9"/>','Alles verbinden','Erst das eine, dann das andere anklicken. Linien setzen immer in der Mitte einer Seite an.'],
   ['<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>','Look und Hintergrund','Sechs gemalte Hintergründe, Helligkeit als Regler in den Einstellungen.'],
-  ['<path d="M4 7h16M4 12h10M4 17h7"/>','Aufgeräumte Leisten','Acht Werkzeuge, der Rest unter „…“. Leisten an den sechs Punkten oder am Logo verschieben.'],
+  ['<path d="M4 7h16M4 12h10M4 17h7"/>','Aufgeräumte Leisten','Sieben Werkzeuge, der Rest unter „…“. Leisten an den sechs Punkten oder am Logo verschieben.'],
   ['<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>','Flüssiger','Große Boards laufen ruhig, im Leerlauf braucht die App fast keine Leistung.']];
 const sy=k=>`<use href="#mi-${k}"/>`, q1=x=>()=>$(x)?.click(), MORE=[
   [sy('dopen'),'Mappen (A4)','Lange Texte als Seiten, mit Druck und PDF',q1('#docBtn')],
