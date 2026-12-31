@@ -140,7 +140,7 @@ renderSettings=function(){
 };
 fsPick=async()=>saveToFolder();
 fsLoad=async()=>NX.open();
-$('#zfs').insertAdjacentHTML('afterend','<button class="ib" id="zsave" title="⟦Save as .nx file (⌘S)¦Als .nx-Datei sichern (⌘S)⟧"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><i></i></button>');
+$('#zfs').insertAdjacentHTML('afterend','<button class="ib" id="zsave" title="⟦Save as .nx file (⌘S)¦Als .nx-Datei sichern (⌘S)⟧"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h11l3 3v13a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><i></i></button>');
 const zb=$('#zsave'); zb.onclick=saveToFolder;
 function updBtn(){zb.classList.toggle('dirty',dirty);}
 addEventListener('keydown',e=>{

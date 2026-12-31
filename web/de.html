@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-QLjsg/W2DaiZlM6KppK8UVF1qa88ZVwB5i7lCgIBKvs=' 'sha256-483/wKbLbPrafFqdrZFEAzJpdwtEGJICAAHjZzc3tBY=' 'sha256-2BQsHYy4LpJnbi2v17jb1KyApTYS40/cTdTFChK4FSA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iuC2hXs9YI8WxV7OGHKW49DAUIkfgEOvSCSAjmPUva4=' 'sha256-nQo3HlLKBim2EWOzB+iJsL2FuY8PTWL4TQ/+Qrx4hXY=' 'sha256-BHzoojpNhckuE40OkBWej+DrabvlWIUjiiNhCB95N6Y=' 'sha256-1fDik8o0FOY1H3leXV67Q3k1PhUCuNQDSlaO0mnsT50='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: http://127.0.0.1:11434 http://localhost:11434; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -2653,12 +2653,13 @@ const ro=new ResizeObserver(es=>{
   for(const en of es){
     const it=item(en.target.dataset.id); if(!it) continue;
     const h=Math.round(en.target.offsetHeight), w=Math.round(en.target.offsetWidth);
-    let mine=false; const live=!drag&&it.type==='note'&&(h&&h!==it.h||w&&w!==it.w)&&(touched.has(it.id)||en.target.classList.contains('editing')); if(live){ const o=frameOf(it); if(o&&!nxTile.on(o)&&!toHold.has(o)) toHold.set(o,nxTile.members(o)); }   // Inhalt merken, bevor die Notiz wächst
+    let mine=false; const live=!drag&&window.nxTile&&it.type==='note'&&(h&&h!==it.h||w&&w!==it.w)&&(touched.has(it.id)||en.target.classList.contains('editing')); if(live){ const o=frameOf(it); if(o&&!nxTile.on(o)&&!toHold.has(o)) toHold.set(o,nxTile.members(o)); }   // Inhalt merken, bevor die Notiz wächst
     if(h&&h!==it.h){it.h=h;ch=mine=true;}
     if(w&&w!==it.w){it.w=w;ch=mine=true;}
     if(mine&&it.type==='note'){const hd=anchor(it); if(hd!==it||it.cnext) toChain.add(hd);}
     const f=ch&&frameOf(it);
-    if(f&&nxTile.on(f)) toLay.add(f); else if(f&&live){ const ms=toHold.get(f); if(!ms) toHold.set(f,nxTile.members(f)); else if(!ms.includes(it)) ms.push(it); }
+    if(!f||!window.nxTile) continue;   // beim Laden noch nicht bereit, dann ordnet sich auch nichts
+    if(nxTile.on(f)) toLay.add(f); else if(live){ const ms=toHold.get(f); if(!ms) toHold.set(f,nxTile.members(f)); else if(!ms.includes(it)) ms.push(it); }
   }
   toChain.forEach(tidyChain);
   toLay.forEach(layoutFrame);
@@ -8064,7 +8065,7 @@ function drawPins(){
   ps.innerHTML=`<g class="sh">${sh}</g><g class="ps">${s}</g>${hd}`;
 }
 const btn=document.createElement('button'); btn.className='ib'; btn.id='pinBtn'; btn.title='Pins – auf das Board tippen setzt Pins, die mit rotem Faden verbunden werden (Esc = fertig)';
-btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="14" cy="8" r="4.5"/><path d="M11 11.5L5 19"/></svg>';
+btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="14.25" cy="8.75" r="4.5"/><path d="M11.25 12.25L5.25 19.75"/></svg>';
 ($('#stkBtn')||$('#tools [data-tool=head]')).after(btn);
 function setMode(on){ mode=on; cur=null; btn.classList.toggle('on',on); B.classList.toggle('pinmode',on); lastSig=''; drawPins();
   if(on) toast('Pins: auf das Board tippen · Pin antippen = von dort weiter · Esc = fertig'); }
@@ -8566,7 +8567,7 @@ renderSettings=function(){
 };
 fsPick=async()=>saveToFolder();
 fsLoad=async()=>NX.open();
-$('#zfs').insertAdjacentHTML('afterend','<button class="ib" id="zsave" title="Als .nx-Datei sichern (⌘S)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><i></i></button>');
+$('#zfs').insertAdjacentHTML('afterend','<button class="ib" id="zsave" title="Als .nx-Datei sichern (⌘S)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h11l3 3v13a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><i></i></button>');
 const zb=$('#zsave'); zb.onclick=saveToFolder;
 function updBtn(){zb.classList.toggle('dirty',dirty);}
 addEventListener('keydown',e=>{

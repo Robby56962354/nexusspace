@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-alblO8YGIzuQ+gRhIgsw/Tqy1gY6mP82dvCtpnJwLr0=' 'sha256-mO0L+5lhwEFj/NH7B7GFn7csZwOiC2bmfaiYmIjpnXQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J98qjkVHtH6uR89ZUe4rCQ/xOjBLP6dj+RKrlQmgdNw=' 'sha256-suc/x0xLxDbc1p6b7gIT5GaOFSM9PceAGrQ4VBev/SE=' 'sha256-zdaSNQKvV98ZtPzK5i4ovlShwQAScE8mE7VlFOZPU7o='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#060608">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -2629,12 +2629,13 @@ const ro=new ResizeObserver(es=>{
   for(const en of es){
     const it=item(en.target.dataset.id); if(!it) continue;
     const h=Math.round(en.target.offsetHeight), w=Math.round(en.target.offsetWidth);
-    let mine=false; const live=!drag&&it.type==='note'&&(h&&h!==it.h||w&&w!==it.w)&&(touched.has(it.id)||en.target.classList.contains('editing')); if(live){ const o=frameOf(it); if(o&&!nxTile.on(o)&&!toHold.has(o)) toHold.set(o,nxTile.members(o)); }   // Inhalt merken, bevor die Notiz wächst
+    let mine=false; const live=!drag&&window.nxTile&&it.type==='note'&&(h&&h!==it.h||w&&w!==it.w)&&(touched.has(it.id)||en.target.classList.contains('editing')); if(live){ const o=frameOf(it); if(o&&!nxTile.on(o)&&!toHold.has(o)) toHold.set(o,nxTile.members(o)); }   // Inhalt merken, bevor die Notiz wächst
     if(h&&h!==it.h){it.h=h;ch=mine=true;}
     if(w&&w!==it.w){it.w=w;ch=mine=true;}
     if(mine&&it.type==='note'){const hd=anchor(it); if(hd!==it||it.cnext) toChain.add(hd);}
     const f=ch&&frameOf(it);
-    if(f&&nxTile.on(f)) toLay.add(f); else if(f&&live){ const ms=toHold.get(f); if(!ms) toHold.set(f,nxTile.members(f)); else if(!ms.includes(it)) ms.push(it); }
+    if(!f||!window.nxTile) continue;   // beim Laden noch nicht bereit, dann ordnet sich auch nichts
+    if(nxTile.on(f)) toLay.add(f); else if(live){ const ms=toHold.get(f); if(!ms) toHold.set(f,nxTile.members(f)); else if(!ms.includes(it)) ms.push(it); }
   }
   toChain.forEach(tidyChain);
   toLay.forEach(layoutFrame);
@@ -8040,7 +8041,7 @@ function drawPins(){
   ps.innerHTML=`<g class="sh">${sh}</g><g class="ps">${s}</g>${hd}`;
 }
 const btn=document.createElement('button'); btn.className='ib'; btn.id='pinBtn'; btn.title='Pins – tap the board to set pins connected by red thread (Esc = done)';
-btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="14" cy="8" r="4.5"/><path d="M11 11.5L5 19"/></svg>';
+btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="14.25" cy="8.75" r="4.5"/><path d="M11.25 12.25L5.25 19.75"/></svg>';
 ($('#stkBtn')||$('#tools [data-tool=head]')).after(btn);
 function setMode(on){ mode=on; cur=null; btn.classList.toggle('on',on); B.classList.toggle('pinmode',on); lastSig=''; drawPins();
   if(on) toast('Pins: tap the board · tap a pin = continue from there · Esc = done'); }

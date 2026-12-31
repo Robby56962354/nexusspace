@@ -1417,6 +1417,17 @@ class Bedienung(AppTest):
         self.p.wait_for_timeout(500)
         self.assertEqual([self.el('K')[k] for k in 'xywh'], [100, 100, 300, 200])
 
+    def test_neu_laden_mit_kategorie_ohne_fehler(self):
+        self.board((100, 100, 500, 400, 'K'), *[(130, 170 + i * 70, 'n%d' % i) for i in range(4)], (700, 100, 400, 300, 'L'), (730, 170, 'l'))
+        self.p.evaluate("() => { nxTile.flip(item('L')); commit(); save(); }")
+        self.p.context.new_cdp_session(self.p).send('Emulation.setCPUThrottlingRate', {'rate': 6})    # langsamer Rechner: Der Browser misst schon zwischen den Skripten
+        for _ in range(4):
+            self.p.evaluate("() => { S.items.forEach(i => { if (i.type === 'note') i.h = 40; }); save(); }")
+            self.p.reload()
+            self.p.wait_for_timeout(1200)
+            self.assertEqual(self.p.evaluate("() => S.items.length"), 7)
+            self.assertEqual(self.fehler, [])
+
     def test_ecke_nicht_kleiner_als_inhalt(self):
         self.board((100, 100, 500, 400, 'K'), (150, 180, 'a'))
         self.p.mouse.click(400, 400)
@@ -1611,7 +1622,7 @@ class Bedienung(AppTest):
             self.assertLess(max(abs(x), abs(y)), .45, n)
         self.p.click('#moreBtn')
         for n, x, y in self.p.evaluate("() => [...document.querySelectorAll('#more > .ib')].map(" + self.MITTE + ")"):
-            self.assertLess(abs(y), .9, n)
+            self.assertLess(abs(y), .45, n)
         self.p.keyboard.press('Escape')
         self.p.mouse.click(400, 302)
         self.foto()
